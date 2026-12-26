@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Living Ink Studio</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="paper" aria-hidden="true"></canvas>
+<header>
+  <div class="brand">
+    <svg class="seal" viewBox="0 0 44 44" aria-hidden="true">
+      <path fill="currentColor" d="M32 6C23-1 5 5 3 20c-2 15 13 23 25 20C43 36 47 17 34 9 45 25 33 39 18 34 4 30 8 10 23 8c5-1 7 0 10 1l-5-3 6 2Z"/>
+      <path d="M35 11C50 27 32 46 15 38M19 3C3 6-3 28 13 37M11 26C7 15 20 6 29 10" stroke="currentColor" stroke-width=".85" fill="none"/>
+      <circle cx="30.5" cy="14" r="4" fill="var(--red)"/>
+    </svg>
+    <h1>Living Ink Studio</h1>
+  </div>
+  <nav id="views" aria-label="View mode">
+    <button data-view="compare" aria-pressed="false"><i data-icon="compare"></i>Compare</button>
+    <button data-view="code" aria-pressed="true" aria-label="Procedural stage"><i data-icon="brush"></i>Procedural</button>
+    <button data-view="mesh" aria-label="Mesh-rigged stage"><i data-icon="mesh"></i>Mesh rig</button>
+    <button data-view="habitat" aria-label="Interactive habitat scenes"><i data-icon="habitat"></i>Habitat</button>
+    <button data-view="legacy" aria-label="Original Yubai critters"><i data-icon="ink"></i>Yubai</button>
+  </nav>
+  <div class="tools">
+    <button id="dropPearl" title="Drop a pearl to test leap / swoop (P)"><i data-icon="pearl"></i><span>Drop pearl</span></button>
+    <button id="theme" title="Switch to Aizome Nocturne" aria-pressed="false"><i data-icon="sun"></i><span>Dawn Paper</span><i data-icon="swap"></i></button>
+    <button id="play" title="Play or pause (Space)"><i data-icon="pause"></i><span>Pause</span></button>
+  </div>
+</header>
+<main>
+  <div class="menagerie-bar">
+    <div id="catalogFilter" class="catalog-filter" role="group" aria-label="Menagerie category">
+      <button data-kind="all" aria-pressed="true">All <span></span></button>
+      <button data-kind="fauna" aria-pressed="false">Fauna <span></span></button>
+      <button data-kind="flora" aria-pressed="false">Flora <span></span></button>
+    </div>
+    <button id="browse" aria-haspopup="dialog"><i data-icon="grid"></i>Browse all</button>
+    <div id="subjectMeta" class="subject-meta"></div>
+  </div>
+  <div id="species" role="group" aria-label="Living Ink catalog"></div>
+  <section id="studies" aria-label="Painting comparison" data-view="code">
+    <div id="reference" class="panel">
+      <div class="caption"><small>01</small><h2>Reference</h2><button aria-label="Inspect original paintings" data-open="reference"><i data-icon="zoom"></i></button></div>
+      <div class="art"><canvas></canvas></div>
+    </div>
+    <div id="code" class="panel">
+      <div class="caption"><small>02</small><h2>Procedural</h2><button aria-label="Expand procedural study" data-open="code"><i data-icon="expand"></i></button></div>
+      <div class="art live"><canvas></canvas><canvas class="overlay"></canvas></div>
+      <div id="strokeBar" class="stroke-bar" hidden>
+        <button id="strokePlay" aria-label="Pause stroke drawing" title="Play or pause stroke drawing"><i data-icon="pause"></i></button>
+        <button id="strokePrev" aria-label="Previous stroke" title="Previous stroke"><i data-icon="back"></i></button>
+        <button id="strokeNext" aria-label="Next stroke" title="Next stroke"><i data-icon="next"></i></button>
+        <input id="strokeScrub" type="range" min="0" max="100" step="0.02" value="0" aria-label="Brush stroke progress">
+        <span id="strokeStatus" class="stroke-status"><strong id="strokeCount">0 / 0</strong><em id="strokeDetail"></em></span>
+        <button id="strokeReplay" aria-label="Replay stroke by stroke" title="Replay from blank paper"><i data-icon="reset"></i></button>
+        <button id="strokeLoop" aria-pressed="false" aria-label="Loop stroke drawing" title="Loop stroke drawing"><i data-icon="loop"></i></button>
+      </div>
+    </div>
+    <div id="mesh" class="panel">
+      <div class="caption"><small>03</small><h2>Mesh-rigged</h2><button aria-label="Expand mesh study" data-open="mesh"><i data-icon="expand"></i></button></div>
+      <div class="art live"><canvas></canvas><canvas class="overlay"></canvas></div>
+    </div>
+    <div id="legacy" class="panel">
+      <div class="caption"><small>04</small><h2>Yubai</h2><button aria-label="Expand Yubai study" data-open="legacy"><i data-icon="expand"></i></button></div>
+      <div class="art live"><canvas></canvas><canvas class="overlay"></canvas></div>
+      <div id="legacyBar" class="legacy-bar">
+        <div id="legacySpecies" class="legacy-group" role="group" aria-label="Yubai species"></div>
+        <div class="legacy-meta">
+          <div id="legacyTints" class="legacy-tints" role="group" aria-label="Mineral tint">
+            <button data-tint="dawn" aria-pressed="true" title="Dawn tint" aria-label="Dawn tint"><i class="dot dot-dawn"></i></button>
+            <button data-tint="slate" aria-pressed="false" title="Slate tint" aria-label="Slate tint"><i class="dot dot-slate"></i></button>
+            <button data-tint="celadon" aria-pressed="false" title="Celadon tint" aria-label="Celadon tint"><i class="dot dot-celadon"></i></button>
+          </div>
+          <button id="legacyOpacity" class="legacy-alpha" aria-pressed="false" title="Toggle real in-app 45% opacity vs 100% full contrast">45%</button>
+        </div>
+      </div>
+    </div>
+    <div id="habitat" class="panel">
+      <div class="caption"><small>05</small><h2 id="habitatTitle">Lotus Pond</h2></div>
+      <div class="art live"><canvas></canvas><canvas class="overlay"></canvas></div>
+      <div id="habitatBar" class="habitat-bar">
+        <div id="habitatPresets" class="habitat-presets" role="group" aria-label="Habitat scene"></div>
+        <button id="habitatGust" class="habitat-gust" title="Send a wind gust & water ripple (P)"><i data-icon="pearl"></i><span>Gust &amp; ripple</span></button>
+      </div>
+    </div>
+    <b></b><b></b><b></b><b></b>
+  </section>
+  <div class="under">
+    <div class="tip"><i data-icon="pointer"></i><span id="tip">Click a live study to dart</span></div>
+    <div class="under-right">
+      <div class="scale-control">
+        <div id="scaleMode" class="ink-blend" role="group" aria-label="Stage scale">
+          <button data-scale="fit" aria-pressed="true" title="Fit creature comfortably to the studio panel">Fit panel</button>
+          <button data-scale="app" aria-pressed="false" title="True 1:1 in-app CSS pixel size at 100% browser zoom">1:1 App</button>
+        </div>
+        <span id="scaleReadout" class="scale-readout" title="Rendered length in CSS pixels at 100% browser zoom"></span>
+      </div>
+      <button class="reset" id="reset"><i data-icon="reset"></i>Reset controls</button>
+    </div>
+  </div>
+  <section class="controls" aria-label="Animation controls">
+    <div class="motion">
+      <h3>Motion</h3>
+      <div id="loops" role="group" aria-label="Motion loop">
+        <button aria-pressed="true">Ambient</button><button>Glide</button><button>Dart</button><button>Turn</button><button>Breathe</button><button>Pearl</button>
+      </div>
+      <div id="speed"></div>
+    </div>
+    <div class="pigment">
+      <h3>Paper &amp; brush</h3>
+      <div id="brushes"></div>
+    </div>
+    <div class="interaction">
+      <h3>Interaction</h3>
+      <label><i data-icon="brush"></i>Stroke by stroke<input type="checkbox" id="strokeMode" role="switch"></label>
+      <label><i data-icon="pointer"></i>Follow pointer<input type="checkbox" id="follow" role="switch"></label>
+      <label><i data-icon="bones"></i>Rig &amp; wireframe<input type="checkbox" id="wire" role="switch"></label>
+    </div>
+  </section>
+  <section class="living-ink" aria-label="Living ink styling">
+    <div class="living-head">
+      <div class="living-title">
+        <h3>Living ink look</h3>
+        <div id="inkPresets" class="ink-presets" role="group" aria-label="Living ink presets"></div>
+      </div>
+      <div class="living-actions">
+        <div id="inkSwatches" class="ink-swatches" role="group" aria-label="Mineral ink tint"></div>
+        <label class="ink-picker" title="Custom mineral tint color">
+          <input type="color" id="inkColor" value="#24272c" aria-label="Custom ink tint">
+          <span id="inkHex">#24272C</span>
+        </label>
+        <div id="inkBlend" class="ink-blend" role="group" aria-label="Paper blend mode">
+          <button data-blend="normal" aria-pressed="true" title="Standard ink layering">Normal</button>
+          <button data-blend="multiply" aria-pressed="false" title="Soak ink into cotton paper grain">Paper soak</button>
+        </div>
+        <button id="copyInkConfig" class="copy-config" title="Copy current Living Ink config JSON"><i data-icon="copy"></i><span>Copy config</span></button>
+      </div>
+    </div>
+    <div id="inkSliders" class="ink-sliders"></div>
+  </section>
+  <section class="filmstrips" id="filmstrips" aria-label="24-frame motion filmstrips">
+    <div class="film-head">
+      <div class="film-title">
+        <h3>24-frame filmstrips</h3>
+        <div id="filmMode" class="ink-presets" role="group" aria-label="Filmstrip sequence">
+          <button data-strip="stoop" aria-pressed="true">Dive &rarr; Catch &rarr; Swoop</button>
+          <button data-strip="catch" aria-pressed="false">Catch close-up (24f)</button>
+          <button data-strip="cycle" aria-pressed="false">Wingbeat / Cycle 0&deg;&ndash;360&deg;</button>
+          <button data-strip="both" aria-pressed="false">Both (48f)</button>
+        </div>
+      </div>
+      <div class="film-actions">
+        <button id="filmDir" class="film-btn" title="Flip flight direction">L &rarr; R</button>
+        <button id="filmOverlay" class="film-btn" aria-pressed="true" title="Show pearl, pitch vector, and telemetry">Guides</button>
+        <button id="filmResume" class="film-btn" hidden title="Resume live stage playback">Resume live</button>
+        <button id="filmToggle" class="film-btn" aria-expanded="true" title="Collapse or expand filmstrips">Hide</button>
+      </div>
+    </div>
+    <div id="filmContent" class="film-content"></div>
+  </section>
+</main>
+<dialog id="index" aria-labelledby="indexTitle">
+  <div class="dialoghead">
+    <h2 id="indexTitle">Menagerie</h2>
+    <input type="search" id="find" aria-label="Find a subject or rig" placeholder="Find a subject or rig" autofocus>
+    <button id="closeIndex" aria-label="Close menagerie"><i data-icon="close"></i></button>
+  </div>
+  <div id="plates"></div>
+  <p id="empty" role="status" hidden>No matches. Try a name, group or rig.</p>
+</dialog>
+<dialog id="archive" aria-labelledby="originalTitle">
+  <div class="dialoghead"><h2 id="originalTitle"></h2><button id="close" aria-label="Close viewer"><i data-icon="close"></i></button></div>
+  <img alt="" id="painting">
+  <div class="dialogfoot"><button id="prev" aria-label="Previous painting"><i data-icon="back"></i></button><span id="count"></span><button id="next" aria-label="Next painting"><i data-icon="next"></i></button></div>
+</dialog>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
