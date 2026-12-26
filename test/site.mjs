@@ -111,12 +111,19 @@ assert.match(llms, /^# Living Ink Studio/m);
 for (const s of subjects) assert.ok(llmsFull.includes('`' + s.id + '`'), 'Missing subject in llms-full.txt: ' + s.id);
 for (const h of habitats) assert.ok(llmsFull.includes('`' + h.id + '`'), 'Missing habitat in llms-full.txt: ' + h.id);
 
-// 6. Validate vercel.json
+// 6. Validate vercel.json & .vercelignore
 const vercel = JSON.parse(await read('vercel.json'));
+assert.equal(vercel.framework, null);
 assert.equal(vercel.outputDirectory, 'site');
 assert.equal(vercel.buildCommand, 'npm run build');
 assert.ok(vercel.headers.some(h => h.source === '/assets/(.*)'));
 assert.ok(vercel.headers.some(h => h.source === '/sw.js'));
+assert.ok(vercel.headers.some(h => h.source === '/llms.txt'));
+assert.ok(vercel.headers.some(h => h.source === '/llms-full.txt'));
+assert.ok(vercel.headers.some(h => h.source === '/robots.txt'));
+
+const vercelIgnore = (await read('.vercelignore')).split(/\r?\n/).map(s => s.trim());
+assert.ok(!vercelIgnore.includes('site/') && !vercelIgnore.includes('site'), '.vercelignore must not ignore outputDirectory site/');
 
 console.log(
   `Vercel site OK · index.html ${(Buffer.byteLength(html) / 1024).toFixed(1)} KiB · ` +
