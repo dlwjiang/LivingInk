@@ -1,0 +1,201 @@
+{
+  "source": "garden.png",
+  "rows": 3,
+  "cols": 3,
+  "mode": "lines",
+  "all_separators_detected": true,
+  "x_bounds": [
+    [
+      0,
+      7
+    ],
+    [
+      415,
+      422
+    ],
+    [
+      832,
+      839
+    ],
+    [
+      1247,
+      1254
+    ]
+  ],
+  "y_bounds": [
+    [
+      0,
+      7
+    ],
+    [
+      415,
+      422
+    ],
+    [
+      832,
+      839
+    ],
+    [
+      1247,
+      1254
+    ]
+  ],
+  "cells": [
+    {
+      "row": 0,
+      "col": 0,
+      "box": [
+        9,
+        9,
+        413,
+        413
+      ],
+      "method": "raw",
+      "name": "cat",
+      "file": "garden/cat.png",
+      "size": [
+        404,
+        404
+      ]
+    },
+    {
+      "row": 0,
+      "col": 1,
+      "box": [
+        424,
+        9,
+        830,
+        413
+      ],
+      "method": "raw",
+      "name": "fox",
+      "file": "garden/fox.png",
+      "size": [
+        406,
+        404
+      ]
+    },
+    {
+      "row": 0,
+      "col": 2,
+      "box": [
+        841,
+        9,
+        1245,
+        413
+      ],
+      "method": "raw",
+      "name": "hare",
+      "file": "garden/hare.png",
+      "size": [
+        404,
+        404
+      ]
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "box": [
+        9,
+        424,
+        413,
+        830
+      ],
+      "method": "raw",
+      "name": "fawn",
+      "file": "garden/fawn.png",
+      "size": [
+        404,
+        406
+      ]
+    },
+    {
+      "row": 1,
+      "col": 1,
+      "box": [
+        424,
+        424,
+        830,
+        830
+      ],
+      "method": "raw",
+      "name": "hedgehog",
+      "file": "garden/hedgehog.png",
+      "size": [
+        406,
+        406
+      ]
+    },
+    {
+      "row": 1,
+      "col": 2,
+      "box": [
+        841,
+        424,
+        1245,
+        830
+      ],
+      "method": "raw",
+      "name": "frog",
+      "file": "garden/frog.png",
+      "size": [
+        404,
+        406
+      ]
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "box": [
+        9,
+        841,
+        413,
+        1245
+      ],
+      "method": "raw",
+      "name": "bamboo",
+      "file": "garden/bamboo.png",
+      "size": [
+        404,
+        404
+      ]
+    },
+    {
+      "row": 2,
+      "col": 1,
+      "box": [
+        424,
+        841,
+        830,
+        1245
+      ],
+      "method": "raw",
+      "name": "reeds",
+      "file": "garden/reeds.png",
+      "size": [
+        406,
+        404
+      ]
+    },
+    {
+      "row": 2,
+      "col": 2,
+      "box": [
+        841,
+        841,
+        1245,
+        1245
+      ],
+      "method": "raw",
+      "name": "willow",
+      "file": "garden/willow.png",
+      "size": [
+        404,
+        404
+      ]
+    }
+  ],
+  "empty_cells": [],
+  "clipped_cells": [],
+  "contact_sheet": "garden/_contact.png"
+}

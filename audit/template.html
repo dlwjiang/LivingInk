@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Living Ink · Daylight studies</title>
+<style>/* STYLE */</style>
+</head>
+<body id="top">
+<header>
+  <div class="mast"><a href="../demo.html">Living Ink</a><span>Studio review &nbsp; / &nbsp; 36 drawings</span></div>
+  <div class="intro">
+    <div><h1>Daylight studies</h1>
+      <p>See each painting beside the earlier and revised brushwork. Open the rig to see it move, or follow the marks from blank paper to the last detail.</p>
+    </div>
+    <div class="stat">
+      <span>Median gap in mark darkness</span>
+      <div><!-- EARLIER --> <i>→</i> <b><!-- UPDATED --></b> <small>pts</small></div>
+    </div>
+  </div>
+  <details id="method">
+    <summary>About the comparisons <span>5 Yubai originals &nbsp;·&nbsp; 31 generated studies</span></summary>
+    <div class="method">
+      <div>
+        <h3>Which painting?</h3>
+        <p>The original Yubai paintings guide both koi, the swallow, crane and heron. Inspect one to see the alternative generated study. For the other 31, a watercolor generated from the same style sheet guides the pose and color.</p>
+        <p>Inspect proportion, open paper, brush edges and gesture. The first review under each drawing records the original recommendation.</p>
+        <a href="#sheet-prompts">Read the painting prompts</a>
+      </div>
+      <div>
+        <h3>How dark is the ink?</h3>
+        <p>Each gap measures the absolute difference between the reference and the drawing in the mean darkness of visible marks. Values run from 0 to 100 relative to each image’s paper. We count pixels more than 8% darker than the paper.</p>
+        <p>This measures one aspect of tone. Shape, color and the character of a stroke still need a visual comparison.</p>
+        <a href="#sheet-README">Read the method and limitations</a>
+      </div>
+      <div>
+        <h3>How does it move?</h3>
+        <p>The drawings here show the daylight layers at rest. Watch the far eye blink on the frog, the near wing fold on the kingfisher and the streamers follow the luna moth’s hindwings.</p>
+        <p>For the full motion and the painting sequence, use the rig and replay links under each study.</p>
+        <a href="#sheet-motion">View six poses together ↗</a>
+      </div>
+    </div>
+  </details>
+</header>
+<main>
+  <div class="filters">
+    <nav aria-label="Filter by source or group">
+      <button data-filter="all" aria-pressed="true">All 36</button>
+      <button data-filter="original">Yubai originals</button>
+      <button data-filter="water">Water</button>
+      <button data-filter="air">Air</button>
+      <button data-filter="garden">Garden</button>
+      <button data-filter="flora">Botanical</button>
+    </nav>
+    <div class="selectors">
+      <label>First review <select id="action"><option value="">All</option><option>Tune</option><option>Repaint</option><option>Redraw</option></select></label>
+      <label>Compare <select id="view"><option value="all">All three</option><option value="earlier">Earlier and updated</option><option value="reference">Reference and updated</option></select></label>
+    </div>
+    <div class="sr" id="result" aria-live="polite"></div>
+  </div>
+  <div id="index"><!-- CARDS --></div>
+  <p id="empty" hidden>No studies match this combination. <button id="reset">Show all</button></p>
+</main>
+<footer>Reference sheets
+  <a href="#sheet-water">Water</a><a href="#sheet-air">Air</a>
+  <a href="#sheet-garden">Garden</a><a href="#sheet-flora">Botanical</a>
+  <a href="#sheet-motion">Motion</a><a href="#top">Back to top ↑</a>
+</footer>
+<dialog aria-labelledby="focusTitle">
+  <div class="tools"><h2 id="focusTitle"></h2><span id="order"></span>
+    <button id="prev" aria-label="Previous study">←</button>
+    <button id="next" aria-label="Next study">→</button>
+    <button id="close" aria-label="Close detail" autofocus>×</button>
+  </div>
+  <div id="modes">
+    <button data-mode="all">All three</button>
+    <button data-mode="earlier">Earlier</button>
+    <button data-mode="reference">Reference</button>
+    <button data-mode="alternate">Generated study</button>
+    <button id="overlay" aria-pressed="false">Overlay</button>
+  </div>
+  <div id="large"></div>
+  <label id="blend" hidden><span></span> <input type="range" value="50" aria-label="Updated drawing opacity"> Updated</label>
+  <div id="detail"></div>
+</dialog>
+<!-- EXTRAS -->
+<script>/* GALLERY */</script>
+</body>
+</html>

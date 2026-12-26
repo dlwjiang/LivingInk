@@ -1,137 +1,173 @@
 import { LivingInk } from '../../core/registry.js';
-import { bloom, strokes } from '../marks.js';
+import { flow, pool, stains, lines } from '../watercolor.js';
+import { trace } from '../ribbons.js';
 
-const wings=[[[242,173],[35,91]],[[264,173],[471,91]],[[242,193],[44,258]],[[264,193],[462,258]]];
+const wings=[[[242,173],[22,126]],[[264,173],[484,126]],[[242,193],[28,245]],[[264,193],[478,245]]];
+// Distances from the midline followed by the leading and trailing margins.
+// The broad hindwing heels carry extra rows of cross-veins.
+const fore=[[11,165,182],[37,155,193],[69,143,198],[106,136,193],[139,126,186],
+  [172,113,171],[191,110,159],[206,110,150],[226,115,140],[231,126,126]];
+const back=[[11,187,204],[37,195,253],[70,202,274],[107,210,282],[139,212,278],
+  [176,214,273],[194,218,268],[209,224,262],[221,231,255],[225,245,245]];
 
 function wing(b,index){
-  const [[x,y],[u,v]]=wings[index],hind=index>1;
-  // Span and chord coordinates keep cross veins joined to their long veins.
-  const at=(t,h)=>[x+(u-x)*t,y+(v-y)*t+h];
-  const edge=[...at(0,0),...at(.26,hind?-28:-18),...at(.97,-43),...at(1,0)];
-  const rim=[...at(1,0),...at(1.03,30),...at(.66,27),...at(.45,23)];
-  const heel=[...at(.45,23),...at(.22,hind?46:22),...at(.12,hind?39:12),...at(0,0)];
-  const membrane='M'+at(0,0)+' C'+edge.slice(2)+' C'+rim.slice(2)+' C'+heel.slice(2)+'Z';
-  b.wash(membrane,'ice',.29,1.24);
+  const d=index%2?1:-1,hind=index>=2,edges=hind?back:fore;
+  const p=(x,y)=>[253+x*d,y];
+  const top=edges.map(([x,y])=>p(x,y)),low=edges.map(([x,,y])=>p(x,y)).reverse();
+  const shoulder=top.at(-2),heel=low[1];
+  const round=' Q'+[top.at(-1)[0],shoulder[1]+3,...top.at(-1)]+' Q'+[low[0][0],heel[1]-3,...heel];
+  const membrane='M'+top[0]+trace(top.slice(0,-1))+round+trace(low.slice(1))+'Z';
+  const [x,y]=top[0],[u,v]=low[0];
+  const at=(t,h)=>{
+    const i=Math.min(edges.length-2,Math.floor(t)),f=t-i,[r,a,z]=edges[i],[s,c,k]=edges[i+1];
+    return p(r+(s-r)*f,(1-h)*(a+(c-a)*f)+h*(z+(k-z)*f));
+  };
+  b.wash(membrane,flow(x,y,u,v,'mist',['pearl',.62],'pearl',['mist',.63]),.31,.72);
   b.clip(membrane,()=>{
-    b.lobe(...at(.52,0),96,20,Math.atan2(v-y,u-x),'mist',.23);
-    bloom(b,...at(.13,6),32,18,0,hind?'amber':'teal',.74);
-    b.wash('M'+at(.01,-1)+' Q'+[...at(.09,-11),...at(.34,-1)]+' L'+at(.18,11)+' '+at(.27,25)+' '+at(0,22)+'Z',hind?'rust':'jade',.29,.83);
-    b.wash('M'+at(.68,-32)+' L'+at(.92,-22)+' '+at(.77,31)+' '+at(.59,29)+'Z','snow',.38,.61);
-    b.stroke([...at(0,0),...at(.22,-11),...at(.71,-28),...at(1,-3)],8,'snow',.58);
-    // Stagger the cross-veins. Near the root the anal field opens
-    // into extra rows of smaller cells, especially on the hindwing.
-    let column=[];
-    const join=(a,c,w,opacity,color='slate')=>{
-      const mid=[(a[0]+c[0])/2,(a[1]+c[1])/2];
-      b.stroke([...a,...mid,...mid,...c],w,color,opacity,.13);
-    };
-    const levels=[0,.13,.31,.5,.66,.79,.94,1.12];
-    for(let span=0;span<4;span++){
-      b.group('Wing cells',.18,()=>{
-        for(let i=span===0?0:span*5+1;i<=span*5+5;i++){
-          const points=[];
-          for(const [j,level] of levels.entries()){
-            const t=i===0||i===20?i/20:(i+(j%2?-.4:.06)+b.r()*.23)/20;
-            const height=Math.sin(t*Math.PI)**.68;
-            const top=-27*height;
-            const base=26*height+(hind?20:5)*Math.sin(2*Math.PI*t)**2*Math.max(0,1-2*t);
-            const point=at(t,top+(base-top)*level+(b.r()-.5)*1.8);
-            if(i)join(column[j],point,j===1||j===3?1.83:.91,.78,j===1?'blue':'slate');
-            if(j>0&&i>1&&i<20&&(j!==3||i>=9||i%2===1))join(points[j-1],point,.84,.59);
-            points.push(point);
+    stains(b,[[...p(32,y+12),22,16,.17*d,['ash','wheat','silver'],.37]]);
+    b.wash('M'+p(12,y-8)+' L'+p(113,y-31)+' '+p(83,y+18)+' '+p(13,y+33)+'Z',
+      flow(x,y,...p(87,y),'stone',['mist',.01]),.57,.21);
+    function join(a,z,width,color,opacity){
+      const q=[(2*a[0]+z[0])/3,(2*a[1]+z[1])/3],r=[(a[0]+2*z[0])/3,(a[1]+2*z[1])/3];
+      // Carry the brush past each intersection, keeping the dry skips
+      // between veins rather than at every single corner of every cell.
+      b.stroke([2*a[0]-q[0],2*a[1]-q[1],...a,...z,2*z[0]-r[0],2*z[1]-r[1]],
+        width,color,opacity,.21);
+    }
+    const levels=hind?[0,.086,.19,.34,.51,.68,.83,.97,1.13]:[0,.12,.25,.41,.56,.72,.89,1.04];
+    let last;
+    for(let part=0;part<4;part++){
+      b.group('Cross-veins in the transparent cells',.31,()=>{
+        for(let i=part*7;i<(part+1)*7;i++){
+          const column=[];
+          for(let j=0;j<levels.length;j++){
+            const step=i===27||i===0?i:i+(j%2?.42:.04)+.18*b.r();
+            const t=step/27*9,h=levels[j]+(j?.054*(b.r()-.5):0);
+            const q=at(t,h);
+            if(last){
+              const primary=j===0||j===1||j===2||j===4||j===levels.length-2;
+              const w=j<2?1.3:primary?.97:.72;
+              join(last[j],q,w,j<=2?'warm':'stone',j===0?.77:j<2?.62:primary?.45:.37);
+            }
+            if(j&&i>1&&i<27&&(i>8||j<2||i%2===0)){
+              join(column[j-1],q,.67+.4*b.r(),i===13?'warm':'ash',.28+.24*b.r());
+            }
+            column.push(q);
           }
-          column=points;
+          last=column;
+        }
+      },'stagger');
+    }
+    b.group('Nodus and branching veins',.32,()=>{
+      for(const [t,h,r,s] of [[0,.2,1,.21],[0,.49,1.7,.25],[0,.55,1.4,.4],[1.3,.36,2.8,.24],[1,.35,1.9,.7],
+        [2,.26,3.4,.08],[2.7,.01,3,.15],[3,.15,3.3,.33],[4,.31,5.7,.08]]){
+        join(at(t,h),at(r,s),1.19+b.r()*.55,'warm',.57+.31*b.r());
+      }
+      if(hind){
+        join(at(.15,.5),at(1.1,.84),1.39,'warm',.61);
+        join(at(.8,.72),at(2.25,.35),1.43,'ash',.62);
+      }
+    });
+    b.stroke([x,y,...at(2,-.09),...at(5,-.13),u,v],3.4,'warm',.69);
+    b.stroke([x,y+4,...at(1,.22),...at(3,.13),...at(4,.041)],1.91,'warm',.77);
+    b.stroke([x,y+10,...at(2,.61),...at(3,.33),...at(6,.53)],1.3,'warm',.58);
+  });
+  const [r,s]=at(6.04,.073),angle=(hind?.31:-.16)*d;
+  b.lobe(r,s,12,2.86,angle,'flint',.93,.18);
+  b.dot(r-d*2,s-.55,7.9,.94,'shale',.94,angle);
+  b.stroke([...at(5,.02),...at(7,0),...at(7.8,-.12),u,v],1.46,'warm',.86);
+}
+
+function abdomen(b){
+  const stations=[[205,11],[224,14],[244,12],[264,10.6],[297,11],[334,12],[367,12.7],[395,10.9],[418,9.8],[432,6.2]];
+  for(let i=0;i<stations.length-1;i++){
+    const [y,w]=stations[i],[v,r]=stations[i+1],k=(y+v)/2;
+    const shape='M'+[253-w,y]+' Q'+[254,y-7,253+w,y]+' Q'+[255+r,k,253+r,v]+' Q'+[250,v+5,253-r,v]+' Q'+[252-r,k,253-w,y]+'Z';
+    b.group('Blue abdominal segment '+(i+1),.24,()=>{
+      b.wash(shape,flow(253-w,k,253+w,k,'flint','river','azure','river','slate','blue'),.87,.65);
+      b.clip(shape,()=>{
+        b.lobe(250,k-4,w*.78,(v-y)*.39,.15,'ice',.57,.39);
+        b.stroke([254,y-1,252,y+9,256,k+6,253,v+2],i<4?2.1:3.2,'slate',.68);
+        for(const d of [-1,1]){
+          const a=253+.65*w*d;
+          b.lobe(a,k,w*.32,.44*(v-y),0,'azure',.71,.36);
+          b.stroke([a,y+1,a+2,k-3,a-1,k+2,a,v-3],2.27,'ice',.87);
+          b.lobe(a,y+1,w*.35,2.9+i*.37,-d*.27,'flint',.81,.32);
         }
       });
-    }
-    b.group('Nodus and radial branches',.17,()=>{
-      for(const [t,h,z,a] of [[.09,6,.31,9],[.17,-6,.29,5],[.32,7,.46,-25],[.31,8,.22,25],[.41,-11,.43,-25]]){
-        join(at(t,h),at(z,a),2.15,.89,'blue');
-      }
-      b.dot(...at(.43,-22),2.1,2.6,'ink',.88);
+      b.stroke([252-r,v-2,248,v+2,260,v+1,254+r,v-2],2.4,'flint',.88);
+      b.lobe(253,v-1,2.6,i>2?5.6:3.6,0,'coal',.76,.28);
+      b.dot(249,k-6,1.2,2.9,'glacier',.76,.28);
     });
-    b.stroke([...at(0,1),...at(.2,21),...at(.41,9),...at(.81,26)],2.2,'teal',.66);
-    b.stroke([...at(.74,-23),...at(.8,-23),...at(.89,-19),...at(.93,-13)],7,'ink',.95);
-  });
-  b.stroke(rim,1.8,'slate',.82,.39);
-  b.stroke(heel,1.88,'teal',.78,.24);
-  b.stroke(edge,2.7,'blue',.91,.56);
-  b.stroke([...at(0,1),...at(.06,-3),...at(.19,-9),...at(.34,-11)],4,'coal',.87);
-  b.dot(...at(.84,-19),8,2.4,'coal',.96,Math.atan2(v-y,u-x));
+  }
+  b.lobe(253,433,5.8,3.4,0,'warm',.97);
+  for(const d of [-1,1])b.stroke([253+d*6,426,253+d*4,434,253+d*3,440,253+d*2,442],3.1,'coal',.98);
 }
 
 function body(b){
-  for(const s of [-1,1]){
-    const x=d=>253+s*d;
-    for(const [k,h,t,f] of [[29,143,47,126],[39,180,54,160],[34,213,53,228]]){
-      b.stroke([x(8),181,x(16),180,x(k-6),h,x(k),h],4,'coal',.92);
-      b.stroke([x(k),h,x(k+7),h,x(t-5),f,x(t),f],2.7,'ink',.94);
-      b.dot(x(k),h,1.8,1.9,'ink');
-      b.stroke([x(t-6),f,x(t),f,x(t+7),f-6,x(t+5),f-9],1.86,'ink',.91);
-    }
-  }
-  b.wash('M246 192 Q245 251 248 320 C251 371 244 409 251 443 L256 443 C265 400 255 383 259 335 L263 197Z','ink',.98);
-  for(let i=0;i<9;i++){
-    const y=205+26*i,w=[11,9,7,6,5.8,5.5,6,7,5][i];
-    b.group('Abdominal ring '+(i+1),.13,()=>{
-      b.wash('M'+[253-w,y]+' Q'+[255,y-4,253+w,y]+' Q'+[251+w,y+11,253+w,y+26]+' L'+[253-w,y+26]+' Q'+[255-w,y+11,253-w,y]+'Z','blue',.97);
-      b.stroke([252-w*.55,y,247,y+5,251,y+22,252,y+27],w,'teal',1,.72);
-      b.stroke([254,y+3,257,y+9,257,y+19,255,y+26],w*.72,'ink',.92);
-      b.dot(253,y+1,w,1.9,i%3?'ice':'buff',.95);
-      for(const s of [-1,1]){
-        b.lobe(253+s*w*.54,y+6,w*.28,4.1,.14*s,i===6||i===7?'gold':'ice',.95);
-        b.stroke([253+s*w*.52,y+7,253+s*w*.45,y+11,253+s*w*.21,y+15,253+s*w*.53,y+22],1.8,'jade',.89);
+  abdomen(b);
+  for(const d of [-1,1]){
+    const p=(r,y)=>[253+d*r,y];
+    b.group('Jointed legs and small hooked feet',.44,()=>{
+      for(const leg of [[[9,156],[35,133],[35,109],[42,93]],[[12,170],[27,193],[29,228],[28,243]],
+        [[11,187],[25,213],[27,256],[33,280]]]){
+        for(let i=0;i<3;i++){
+          const [u,v]=leg[i],[a,z]=leg[i+1];
+          const path=[...p(u,v),...p(.71*u+.29*a,v+.21*(z-v)),...p(.11*u+.89*a,z-.2*(z-v)),...p(a,z)];
+          b.stroke(path,[4.2,3.5,2][i],'coal',.77);
+          b.lobe(...p(a,z),[2.6,1.72,1.28][i],2.26,0,'flint',.82);
+        }
+        const [a,z]=leg.at(-1);
+        b.stroke([...p(a,z-4),...p(a,z),...p(a+3,z+3),...p(a,z+5)],1.75,'coal',.88);
       }
-      b.dot(251,y+5,1.4,3,'snow',.82);
-      b.dot(253,y+24,w*.94,2,'ink',.97);
     });
   }
-  strokes(b,[[3,'ink',1,251,436,248,443,245,446,250,450],[3,'ink',1,255,436,260,444,259,447,256,450]]);
-  const cuirass='M252 134 C214 148 229 203 247 215 Q254 219 263 212 C277 196 289 143 252 134Z';
-  b.wash(cuirass,'blue',1);
-  b.clip(cuirass,()=>{
-    bloom(b,241,176,13,30,.1,'teal',1);
-    bloom(b,268,178,14,35,-.1,'ink',.94);
-    for(const s of [-1,1]){
-      b.lobe(253+10*s,163,9,18,.26*s,'teal',.93);
-      b.stroke([253,143,253+23*s,147,253+21*s,170,253+5*s,188],4,'jade',.9);
-      b.stroke([253+21*s,175,253+18*s,189,253+6*s,192,253,210],3,'ice',.84);
-      b.stroke([253+6*s,138,253+13*s,144,253+20*s,144,253+19*s,158],3.8,'buff',.86);
-      for(const h of [171,191]){
-        b.dot(253+15*s,h,5,5.4,'blue',.96);
-        b.dot(253+15*s,h-1,3.4,4.4,'teal',1);
-        b.dot(252+15*s,h-2,1.6,2.2,'ice',.94);
+  const thorax='M253 133 C221 140 226 180 238 192 Q235 216 253 213 Q275 219 269 192 C279 171 277 139 253 133Z';
+  b.wash(thorax,flow(230,173,275,173,'stone','warm','slate','warm','stone'),.97,.83);
+  b.clip(thorax,()=>{
+    stains(b,[[247,163,15,23,.39,['warm','flint','silver'],.74],[260,187,12,18,.19,['blue','flint','stone'],.76]]);
+    for(const d of [-1,1]){
+      b.lobe(253+d*8,155,8.3,14,-.27*d,'river',.89);
+      b.lobe(253+d*10,154,4.8,11,-.26*d,'ice',.72);
+      b.stroke([253,143,253+d*21,155,253+d*21,169,253+d*7,189],3,'mist',.91);
+      b.stroke([253+d*14,175,253+d*17,183,253+d*9,192,253,210],4,'coal',.8);
+      for(const y of [172,192]){
+        b.dot(253+12*d,y,5,5.9,'coal',.84);
+        b.dot(253+12*d,y-1,3.1,4.3,'lake',.76);
+        b.dot(252+12*d,y-2,1.57,2.26,'mist',.91);
       }
     }
-    b.stroke([247,144,255,157,246,172,252,195],3,'snow',.79);
+    for(const y of [172,197]){
+      b.lobe(253,y,8.8,10,0,'blue',.98);
+      b.lobe(253,y-1,5.7,8,-.16,'lake',.98);
+      b.lobe(252,y-2,3.6,5.2,.32,'ice',.93);
+      b.dot(251,y-4,1.6,2.3,'rice',.83);
+    }
   });
-  b.dot(253,125,22,19,'coal');
-  for(const s of [-1,1]){
-    const x=253+15*s;
-    b.stroke([x,116,x,104,x+s*5,100,x+s*8,94],2,'ink',.9);
-    b.dot(x,121,15,19,'teal',1,s*.46);
-    b.dot(x,119,13,16,b.opts?.dark?'paper':'ink',.95,s*.46);
-    b.lobe(x-3,113,8,6,-.36,'slate',.86);
-    b.dot(x-5,111,4,2.6,b.opts?.dark?'ink':'snow',.98,-.5);
-    b.group('Facet the compound eye',.21,()=>{
-      for(let j=-3;j<=4;j++) for(let i=-3;i<=3;i++){
-        const t=i+Math.abs(j%2)*.5;
-        if((t/3.5)**2+(j/4.6)**2>1)continue;
-        b.dot(x+t*3-1,120+j*3,1.35,.92,j>1?'jade':'ice',.23+.38*b.r(),s*.36);
+  b.lobe(253,122,12,13,0,'warm',.92,.09);
+  b.lobe(253,112,8,2.7,.13,'mist',.92);
+  lines(b,[[2.5,'stone',.83,240,121,237,143,257,139,270,137],
+    [3.4,'coal',.82,242,213,246,207,257,207,266,214]]);
+  for(const d of [-1,1]){
+    const x=253+d*12;
+    b.dot(x,126,13.9,11.5,d===1?'warm':'coal',.99,.73*d);
+    b.dot(x,125,13,10.1,pool(x-3,124,13,'ice','river','flint','ink'),.96,.73*d);
+    b.group('Light on the compound eye',.32,()=>{
+      for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){
+        if(i*i+j*j<10)b.dot(x+3.1*i+1.43*(j%2),124+3*j,1.15,.87,j>1?'slate':'ice',.18+.32*b.r(),d*.43);
       }
+      b.dot(x-4,122,3.2,1.47,'rice',.87,-.4*d);
+      b.dot(x+1,120,1.3,1,'paper',.87);
     });
-    b.stroke([x-10,115,x-15,128,x-5,145,x+8,132],2.3,'teal',.94);
-    b.dot(x+4,109,1.8,1.1,b.opts?.dark?'ink':'snow',.91);
   }
-  b.dot(253,129,3,2,'gold');
 }
 
 LivingInk.registerSubject({
   id:'dragonfly',name:'Pond Dragonfly',kind:'fauna',archetype:'hingedFlitter',group:'Flitterers',
-  summary:'Four veined wings hovering and darting over reeds',
-  spec:{center:[253,210],axis:[[253,120],[253,160],[253,194],[253,230],[253,295],[253,362],[253,445]],
-    wings,buzz:44,feet:[253,212]},
+  summary:'Four wings with a fine net of veins, dark stigmas and blue abdominal rings',
+  spec:{center:[253,210],axis:[[253,122],[253,160],[253,194],[253,230],[253,295],[253,362],[253,439]],
+    wings,buzz:44,perchSweep:.12,feet:[253,212]},
   labels:{wing0:'Left forewing and stigma',wing1:'Right forewing and stigma',wing2:'Left hindwing lattice',
-    wing3:'Right hindwing lattice',body:'Faceted eyes and indigo rings'},
+    wing3:'Right hindwing lattice',body:'Faceted eyes and blue rings'},
   layers:{wing2:b=>wing(b,2),wing3:b=>wing(b,3),wing0:b=>wing(b,0),wing1:b=>wing(b,1),body}
 });

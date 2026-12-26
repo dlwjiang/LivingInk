@@ -1,0 +1,201 @@
+{
+  "source": "flora.png",
+  "rows": 3,
+  "cols": 3,
+  "mode": "lines",
+  "all_separators_detected": true,
+  "x_bounds": [
+    [
+      0,
+      5
+    ],
+    [
+      416,
+      422
+    ],
+    [
+      833,
+      839
+    ],
+    [
+      1249,
+      1254
+    ]
+  ],
+  "y_bounds": [
+    [
+      0,
+      5
+    ],
+    [
+      415,
+      420
+    ],
+    [
+      786,
+      792
+    ],
+    [
+      1247,
+      1254
+    ]
+  ],
+  "cells": [
+    {
+      "row": 0,
+      "col": 0,
+      "box": [
+        7,
+        7,
+        414,
+        413
+      ],
+      "method": "raw",
+      "name": "plum-blossom",
+      "file": "flora/plum-blossom.png",
+      "size": [
+        407,
+        406
+      ]
+    },
+    {
+      "row": 0,
+      "col": 1,
+      "box": [
+        424,
+        7,
+        831,
+        413
+      ],
+      "method": "raw",
+      "name": "water-lily",
+      "file": "flora/water-lily.png",
+      "size": [
+        407,
+        406
+      ]
+    },
+    {
+      "row": 0,
+      "col": 2,
+      "box": [
+        841,
+        7,
+        1247,
+        413
+      ],
+      "method": "raw",
+      "name": "pine",
+      "file": "flora/pine.png",
+      "size": [
+        406,
+        406
+      ]
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "box": [
+        7,
+        422,
+        414,
+        784
+      ],
+      "method": "raw",
+      "name": "maple",
+      "file": "flora/maple.png",
+      "size": [
+        407,
+        362
+      ]
+    },
+    {
+      "row": 1,
+      "col": 1,
+      "box": [
+        424,
+        422,
+        831,
+        784
+      ],
+      "method": "raw",
+      "name": "wisteria",
+      "file": "flora/wisteria.png",
+      "size": [
+        407,
+        362
+      ]
+    },
+    {
+      "row": 1,
+      "col": 2,
+      "box": [
+        841,
+        422,
+        1247,
+        784
+      ],
+      "method": "raw",
+      "name": "iris",
+      "file": "flora/iris.png",
+      "size": [
+        406,
+        362
+      ]
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "box": [
+        7,
+        794,
+        414,
+        1245
+      ],
+      "method": "raw",
+      "name": "fern",
+      "file": "flora/fern.png",
+      "size": [
+        407,
+        451
+      ]
+    },
+    {
+      "row": 2,
+      "col": 1,
+      "box": [
+        424,
+        794,
+        831,
+        1245
+      ],
+      "method": "raw",
+      "name": "poppy",
+      "file": "flora/poppy.png",
+      "size": [
+        407,
+        451
+      ]
+    },
+    {
+      "row": 2,
+      "col": 2,
+      "box": [
+        841,
+        794,
+        1247,
+        1245
+      ],
+      "method": "raw",
+      "name": "kelp",
+      "file": "flora/kelp.png",
+      "size": [
+        406,
+        451
+      ]
+    }
+  ],
+  "empty_cells": [],
+  "clipped_cells": [],
+  "contact_sheet": "flora/_contact.png"
+}

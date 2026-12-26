@@ -104,6 +104,7 @@ LivingInk.registerArchetype('spineWave',s=>{
     return v;
   }
 
+  const finTips=s.finMeta.map((f,i)=>bind(...f.tip,'fin'+i));
   function pose(p,extra){
     const {t,mode,lag,flex,breathe,turn,dart,amp}=p;
     if(p.rest){
@@ -203,14 +204,7 @@ LivingInk.registerArchetype('spineWave',s=>{
       return {rootLive,aftLive,outLive,E,scull,scanAng,type:fm.type,sideSign};
     });
     p.fins=p.finLive.map((fl,i)=>{
-      const fm=s.finMeta[i];
-      const tipA=(fm.tip[0]-fm.root[0])*fm.aft[0]+(fm.tip[1]-fm.root[1])*fm.aft[1];
-      const tipB=(fm.tip[0]-fm.root[0])*fm.out[0]+(fm.tip[1]-fm.root[1])*fm.out[1];
-      const a1=tipA+.28*(1-fl.E)*Math.abs(tipB),b1=tipB*fl.E;
-      const cs=cos(fl.scull),ss=sin(fl.scull);
-      const ra=a1*cs-b1*ss,rb=a1*ss+b1*cs;
-      const tipLive=[fl.rootLive[0]+fl.aftLive[0]*ra+fl.outLive[0]*rb,fl.rootLive[1]+fl.aftLive[1]*ra+fl.outLive[1]*rb];
-      p.lines.push([fl.rootLive,tipLive]);
+      p.lines.push([fl.rootLive,deform(p,finTips[i])]);
       return fl.scanAng;
     });
   }
@@ -244,10 +238,16 @@ LivingInk.registerArchetype('spineWave',s=>{
       const ra=a1*cs-b1*ss,rb=a1*ss+b1*cs;
       // Opposite depth shift under 2.5D body roll
       const rollShift=fl.sideSign*p.roll*6*smooth(.1,1,v.fr);
-      return [
+      const tip=[
         fl.rootLive[0]+fl.aftLive[0]*ra+fl.outLive[0]*(rb+rollShift),
         fl.rootLive[1]+fl.aftLive[1]*ra+fl.outLive[1]*(rb+rollShift)
       ];
+      // A long anal train trails the same water as the caudal fan. Blend
+      // towards its moving spine at the free edge to limit the opening.
+      if(v.finIdx!==s.train)return tip;
+      const wake=skin(x,y,p.mat,v.sp);
+      const follow=.52*smooth(.04,.73,v.fr);
+      return [mix(tip[0],wake[0],follow),mix(tip[1],wake[1],follow)];
     }
     // Body, tail, or 03 scan
     let a=x,b=y;

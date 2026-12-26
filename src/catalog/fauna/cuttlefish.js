@@ -1,136 +1,144 @@
 import { LivingInk } from '../../core/registry.js';
 import { spline } from '../../core/math.js';
-import { bloom, strokes } from '../marks.js';
+import { flow, lines, stains } from '../watercolor.js';
+import { ribbon } from '../ribbons.js';
 
-// Seen dorsally, with the mantle foremost. The two long feeding tentacles
-// are withdrawn, leaving a crown of eight arms with curled tips.
+// Eight arms, with the two longer feeding tentacles withdrawn.
 const tentacles=[
-  [[213,291],[175,326],[119,341],[95,364],[112,378],[132,367]],
-  [[220,299],[209,348],[154,382],[154,408],[179,421]],
-  [[232,306],[221,365],[194,397],[171,431],[189,451],[201,437]],
-  [[244,306],[261,364],[244,417],[258,442],[277,438]],
-  [[260,306],[250,359],[272,403],[271,448],[252,464]],
-  [[274,305],[283,351],[327,391],[316,427],[295,413]],
-  [[286,296],[307,338],[358,376],[358,394],[344,406]],
-  [[293,289],[332,321],[380,328],[403,359],[383,366],[377,353]]
-].map(line=>spline(line,17));
+  [[216,251],[198,296],[155,333],[137,365],[148,386]],
+  [[223,255],[208,311],[179,343],[170,382],[180,397]],
+  [[236,253],[230,327],[212,352],[191,385],[199,414],[211,426]],
+  [[247,263],[243,310],[238,344],[216,385],[225,411]],
+  [[254,263],[242,314],[256,360],[251,388],[236,427],[227,451],[233,466],[244,470]],
+  [[264,253],[267,309],[286,351],[278,394],[264,425],[266,434]],
+  [[277,255],[283,323],[305,359],[302,389],[286,411]],
+  [[283,252],[306,299],[339,327],[349,356],[328,384]]
+].map(line=>spline(line,21));
 const rim=tentacles.map(line=>line[0]);
 
 function arm(b,i){
-  const axis=tentacles[i],outer=i===0||i===7;
-  function p(j,w){
-    const [x,y]=axis[j],a=axis[Math.max(0,j-1)],z=axis[Math.min(axis.length-1,j+1)];
-    const angle=Math.atan2(z[1]-a[1],z[0]-a[0]);
-    const r=(outer?13:11)*(1-j/(axis.length-.67))**.81;
-    return [x-w*r*Math.sin(angle),y+w*r*Math.cos(angle)];
-  }
-  const side=d=>axis.map((_,j)=>p(j,d));
-  const path='M'+[...side(1),...side(-1).reverse()].join(' L')+'Z';
-  b.wash(path,i%3?'rust':'bark',.94,.83);
+  const axis=tentacles[i],d=i<4?-1:1;
+  const outer=i===0||i===7,near=i===2||i===4||i===6;
+  const lace=ribbon(axis,t=>(outer?14:near?17:14)*(1-t)**.53*(1+.09*Math.cos(t*10+i)));
+  const path=lace.shape();
+  b.wash(path,flow(...axis[0],...axis.at(-1),'flax',near?'cinnamon':'flax','wheat',near?'stone':'flax'),.91,.82);
   b.clip(path,()=>{
-    b.group('Turn the ribbon of suckers',.43,()=>{
-      for(let j=0;j<axis.length-1;j++){
-        const d=(i<4?1:-1)*Math.cos(.16*j+.8*i);
-        const r=2.9*(1-j/19);
-        b.dot(...p(j,-d*.6),r*1.3,r,'buff',.91);
-        b.dot(...p(j,-d*.6),r*.6,r*.45,'bark',.88);
-        b.stroke([...p(j,.86),...p(j,d*.61),...p(j,-d*.41),...p(j+1,-.9)],2.9*r/2,j%3?'bark':'amber',.72);
-        if(j%3===0&&j+3<axis.length){
-          b.stroke([...p(j,.8),...p(j+1,.88),...p(j+2,.83),...p(j+3,.83)],r,'snow',.67);
-        }
-      }
+    b.wash(lace.shape(-d*.86,t=>.46*d*Math.sin(t*7+i)),
+      flow(...axis[0],...axis.at(-1),'ash',near?'bark':'clay','ash'),.64,.72);
+    b.wash(lace.shape(.41*d,d),'rice',.78,.42);
+    b.group('Chromatophores along each arm',.54,()=>{
+      axis.slice(1,-1).forEach(([x,y],j)=>{
+        const r=1-j/21;
+        b.lobe(x,y,(3+4*b.r())*r,(5+5*b.r())*r,.32,j%3?'bark':'flax',.2+.4*b.r(),.42);
+        b.lobe(...lace.at(j+1,-d*.41),4.1*r,6*r,-.76,j%2?'sepia':'ash',.44,.41);
+        if(j%3!==1)b.dot(...lace.at(j+1,d*(.3+.58*b.r())),r*2.7,r*3.8,'rice',.89,.84);
+      });
     });
+  });
+  b.group('Tiny suckers on the turning edge',.44,()=>{
+    for(let j=8;j<19;j++){
+      const r=3.5*(1-j/23);
+      b.lobe(...lace.at(j,d*.91),r*1.04,r,.76,'mist',.91,.31);
+      b.dot(...lace.at(j,d*.94),r*.53,r*.68,'rice',.93);
+    }
   });
 }
 
-// Pearly lateral skirts undulate from the pointed apex to the short neck.
 function skirt(b,d){
-  const p=(t,h=0)=>{
-    const w=109*Math.sin(Math.PI*.88*t)**.57;
-    const scallop=6*Math.sin(46*t+d)+3.5*Math.cos(21*t);
-    return [253+d*(w+h*(.44+.56*Math.sin(t*Math.PI))*scallop),47+203*t];
-  };
-  const edge=Array.from({length:73},(_,j)=>p(j/72,1));
-  const path='M'+edge.join(' L')+' L253 260Z';
-  b.wash(path,'buff',.58,1.05);
+  const p=(u,v)=>[252+d*u,v];
+  const path='M'+p(0,32)+' Q'+[...p(15,26),...p(30,43)]+' C'+[...p(48,40),...p(53,59),...p(66,61)]
+    +' C'+[...p(85,64),...p(110,78),...p(103,105)]+' Q'+[...p(106,126),...p(125,147)]
+    +' Q'+[...p(147,176),...p(117,202)]+' C'+[...p(103,210),...p(114,242),...p(75,249)]+' L'+p(46,214)+'Z';
+  b.wash(path,flow(...p(70,154),...p(130,151),'clay','wheat','flax'),.82,.87);
   b.clip(path,()=>{
-    b.group('Ripple the fin skirt',.47,()=>{
-      for(let j=1;j<63;j++){
-        const t=j/63,[x,y]=p(t,1),u=253+(x-253)*.64;
-        const wave=Math.sin(46*t+d)*8;
-        b.stroke([u,y+11,u+16*d,y+5+wave,x-14*d,y+wave,x,y],
-          2+b.r()*3,j%4?'rust':'ice',.56,.53);
-      }
-      for(let j=0;j<72;j+=3){
-        const points=edge.slice(j,j+4).flat();
-        b.stroke(points,3.4,'bark',.86,.45);
-        b.stroke(points.map((v,k)=>k%2?v:v-d*3),2.6,'snow',.87,.22);
+    stains(b,[[...p(82,111),21,54,-d*.5,['stone','flax','rice'],.76],
+      [...p(99,193),19,36,d*.56,['mist','rice','clay'],.66]]);
+    b.group('Waves crossing the lateral fin',.59,()=>{
+      for(let i=0;i<26;i++){
+        const t=(i+b.r())/26,y=53+191*t,u=34+48*Math.sin(t*2.13),k=(t-.5)*80+21*b.r()-10;
+        b.stroke([...p(u-13,y),...p(u,y),...p(u+25,y+k),...p(u+51,y+k-6)],5+12*b.r(),i%3?'rice':'buff',.12+.31*b.r(),.64);
       }
     });
+    b.wash('M'+p(25,34)+' C'+[...p(88,78),...p(103,151),...p(64,270)]+' L'+p(0,220)+'Z',
+      flow(...p(71,109),...p(97,108),'ash',['stone',.16]),.4);
   });
+  b.stroke([...p(60,60),...p(122,86),...p(81,110),...p(127,144)],1.6,'buff',.76);
 }
 
 function mantle(b){
-  const bag='M253 48 C341 79 354 197 296 257 Q255 286 208 257 C150 192 166 81 253 48Z';
-  b.wash(bag,'gold',.98,1.1);
-  b.clip(bag,()=>{
-    bloom(b,222,133,39,76,.22,'buff',.86);
-    bloom(b,300,170,43,88,-.32,'rust',.84);
-    b.wash('M253 48 Q261 121 244 177 Q241 234 276 253 Q300 253 338 153 L352 267 175 282 158 152 Q212 245 225 221 Q234 148 222 112Z','bark',.57,.82);
-    for(const d of [-1,1]){
-      b.group('Break the tiger bands',.55,()=>{
-        for(let j=0;j<12;j++){
-          const y=73+j*14+d*4,x=253+d*(6+b.r()*26);
-          const sweep=12*b.r(),side=253+d*90;
-          const band='M'+[x,y]+' Q'+[x+32*d,y+16,side,y-sweep]+' L'+[side,y+12]
-            +' Q'+[x+26*d,y+24,x,y]+'Z';
-          b.wash(band,j%3?'coal':'rust',.7+.13*b.r(),.76);
-          b.stroke([x,y+2,x+18*d,y+14,side-24*d,y+10,side,y-sweep],3,'snow',.77,.61);
+  const hood='M176 251 C137 165 223 31 256 36 C304 58 365 181 319 252 Q302 202 258 236 Q242 245 224 231 Q190 205 176 251Z';
+  b.wash(hood,flow(247,41,247,245,'cinnamon','flax','wheat','stone'),.96,.64);
+  b.clip(hood,()=>{
+    stains(b,[[252,80,31,49,.01,['sepia','bark','chestnut'],.53,22],
+      [217,161,31,69,.32,['bark','ash','wheat'],.59],[271,166,43,52,.15,['chestnut','buff','wheat'],.59],
+      [304,129,13,73,-.39,['wheat','clay','flax'],.79],[194,193,14,57,.24,['rice','pearl','flax'],.63]]);
+    // These are broken saddle markings. Pair the two halves loosely and
+    // lose different portions to the pale stripe along either edge.
+    for(const [y,w,k] of [[44,15,11],[58,32,14],[78,39,6],[93,47,13],[114,54,9],[134,61,17],[151,63,11],[168,65,17],[189,62,21],[205,39,13]]){
+      b.group('Mottle a broken band',.34,()=>{
+        for(const d of [-1,1]){
+          const offset=b.r()*7-4,slant=12*b.r()-6;
+          const p=(u,v)=>[251+d*u,y+offset+v+slant*u/w];
+          b.stroke([...p(-7,3),...p(w*.27,-2),...p(w*.75,2),...p(w,k+12)],
+            7+b.r()*8,d===-1?'sepia':'bark',.21+b.r()*.21,.65);
+          for(let j=0;j<13;j++){
+            const t=b.r(),x=w*t,v=t*t*k+14*b.r()-6.5+4*Math.sin(y*.2+t*5);
+            b.lobe(...p(x,v),4+8*b.r(),3+5*b.r(),d*t*.74,j%3?'bark':'umber',.19+.38*b.r(),.59);
+          }
+          b.stroke([...p(2,9),...p(w*.42,17),...p(w*.62,3),...p(w+6,k+23)],5+6*b.r(),'wheat',.54,.51);
         }
       });
     }
-    b.group('Salt the copper mantle',.3,()=>{
-      for(let j=0;j<120;j++){
-        const x=208+b.r()*82,y=65+b.r()*181;
-        b.dot(x,y,1+b.r()*1.4,1+b.r()*1.8,j%3?'bark':'ice',.42+.46*b.r(),.47);
+    stains(b,[[231,133,21,18,.25,['warm','bark','ash'],.67],
+      [252,107,24,12,-.14,['sepia','clay','umber'],.78],
+      [252,180,24,27,-.15,['flax','clay','chestnut'],.64],
+      [205,167,18,26,.42,['bark','stone','wheat'],.58],
+      [288,161,25,19,.5,['umber','clay','wheat'],.72]]);
+    b.group('Dust the mantle',.62,()=>{
+      for(let i=0;i<250;i++){
+        const x=171+b.r()*156,y=43+b.r()*187,r=.63+2.3*b.r();
+        b.lobe(x,y,r,r*.81,b.r(),i%3?'wheat':'sepia',.17+.46*b.r(),.44);
       }
     });
-    b.stroke([246,50,191,109,209,204,239,238],12,'snow',.37,.76);
+    lines(b,[[14,'rice',.64,171,220,159,137,220,60,249,33],
+      [10,'wheat',.87,273,42,310,81,346,148,323,236],
+      [4,'peach',.77,177,243,201,203,250,255,281,224]]);
   });
-  strokes(b,[[3,'coal',.81,253,48,176,72,148,181,207,256],[5,'bark',.94,296,257,352,196,339,77,254,48],
-    [3,'ice',.86,247,54,192,79,170,141,191,213],[5,'ink',.86,196,239,228,260,277,259,312,238]]);
+  lines(b,[[2.1,'bark',.68,173,244,145,154,213,68,249,37],
+    [2.3,'bark',.69,262,37,325,94,346,192,321,247],
+    [2.3,'rice',.88,174,249,200,195,218,232,241,233]]);
 }
 
 function head(b){
-  const shield='M205 242 Q254 261 300 242 C318 265 333 247 333 279 Q328 302 300 302 Q266 319 253 347 Q235 321 205 303 Q169 301 173 272 Q177 257 189 260Z';
-  b.wash(shield,'gold',.97,.76);
-  b.clip(shield,()=>{
-    bloom(b,254,281,54,43,0,'rust',.91);
-    for(let j=0;j<13;j++){
-      const x=253+(j-6)*9,v=(j-6)*4,y=282-Math.abs(v)*.75;
-      b.stroke([x,y,x-v,y+17,x-v*.4,310,253+v*.86,336],5,j%2?'bark':'buff',.79,.45);
-    }
-    for(const d of [-1,1]){
-      const x=253+d*56;
-      b.group('Set the W pupil',.31,()=>{
-        b.dot(x,279,21,17,'coal',.91,d*.5);
-        b.dot(x,279,18,15,'ice',.98,d*.5);
-        b.dot(x,279,16,13,'amber',.99,d*.5);
-        const pt=(u,v)=>[x+d*(.86*u-.5*v),279+.5*u+.86*v];
-        b.wash('M'+pt(-16,-3)+' Q'+pt(-11,-6)+' '+pt(-6,-1)+' L'+pt(0,-6)+' '+pt(6,-1)
-          +' Q'+pt(10,-6)+' '+pt(16,-3)+' Q'+pt(8,12)+' '+pt(0,2)+' Q'+pt(-9,12)+' '+pt(-16,-3)+'Z',
-          b.opts.dark?'paper':'ink',1);
-        b.dot(x-4,272,3.1,2,b.opts.dark?'ink':'snow',.94);
-        b.stroke([x-20,267,x-8,251,x+12,252,x+21,273],4,'coal',.94);
-      });
-    }
-  });
+  b.wash('M177 245 Q196 206 229 232 Q249 245 277 228 Q307 212 320 249 Q297 286 283 298 Q244 314 201 286Z',
+    flow(213,228,230,300,'bark','flax',['flax',.14]),.85);
+  stains(b,[[246,261,17,27,-.17,['bark','warm','clay'],.86,23],[274,250,18,17,-.31,['chestnut','buff','wheat'],.67]]);
+  for(const d of [-1,1]){
+    const p=(u,v)=>[249+d*u,v];
+    b.wash('M'+p(66,252)+' Q'+[...p(53,198),...p(26,235)]+' Q'+[...p(53,227),...p(47,270)]+'Z',
+      flow(...p(60,231),...p(46,254),'warm','bark'),.91);
+    b.stroke([...p(76,248),...p(61,207),...p(43,214),...p(21,231)],3.4,'pearl',.91);
+    b.lobe(...p(50,256),9,18,.22*d,'warm',.97,.08);
+    const black=b.opts.dark?'paper':'ink',light=b.opts.dark?'ink':'snow';
+    b.dot(...p(50,255),8,15,'mist',1,.21*d);
+    b.dot(...p(52,254),5,11,black,1,.22*d);
+    b.stroke([...p(55,246),...p(52,249),...p(57,260),...p(47,267)],2,'flax',.89);
+    b.dot(...p(54,250),1.4,2.3,light,.99);
+    b.stroke([...p(19,235),...p(36,253),...p(21,286),...p(35,304)],5.1,'wheat',.68);
+    stains(b,[[...p(33,263),10,22,.2*d,['cinnamon','umber','flax'],.65]]);
+    b.group('Fleck the eyebrow',.28,()=>{
+      for(let j=0;j<39;j++){
+        const u=5+b.r()*37,v=233+b.r()*57;
+        b.lobe(...p(u,v),1+2*b.r(),2+3*b.r(),d*b.r(),j%3?'wheat':'bark',.48,.42);
+      }
+    });
+  }
 }
 
-const names=['Left curl','Left trailing arm','Long left arm','Near left arm',
-  'Near right arm','Long right arm','Right trailing arm','Right curl'];
-const layers={},labels={bell:'Cuttle mantle, tiger bands and eyes'};
-for(const i of [0,7,1,6,2,5,3,4]){
+const names=['Left curl','Left trailing arm','Long left arm','Far central arm',
+  'Near central arm','Long right arm','Right trailing arm','Right curl'];
+const layers={},labels={bell:'Mottled mantle, lateral fins and eyes'};
+for(const i of [0,7,1,6,3,5,2,4]){
   layers['tentacle'+i]=b=>arm(b,i);
   labels['tentacle'+i]=names[i];
 }
@@ -138,6 +146,6 @@ layers.bell=b=>{skirt(b,-1);skirt(b,1);mantle(b);head(b)};
 LivingInk.registerSubject({
   id:'cuttlefish',name:'Reef Cuttlefish',kind:'fauna',group:'Drifters',archetype:'radialPulse',
   summary:'A copper mantle, pearly fin skirt and eight arms uncoiling in the current',
-  spec:{center:[253,235],rim,tentacles,rate:1.68,anchors:{eye:[309,279,'bell']}},
+  spec:{center:[253,235],rim,tentacles,rate:1.68,anchors:{eye:[301,254,'bell']}},
   labels,layers
 });

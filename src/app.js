@@ -1,5 +1,8 @@
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const icons={
+  chevron:'<path d="m6 9 6 6 6-6"/>',
+  download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+  search:'<circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/>',
   grid:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
   compare:'<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M9 4v16m6-16v16"/>',
   brush:'<path d="M8 14C10 10 18 1 21 3s-6 12-10 13M8 14c-5-1-3 5-6 6 4 2 11 0 9-4Zm2-3 3 3"/>',
@@ -40,14 +43,13 @@ const catalog=(()=>{
   for(const s of byId.values())ordered.push(s);
   return ordered;
 })();
-const hasScan=id=>Boolean(images[id]);
+const hasScan=id=>Boolean(ASSETS[id]);
 const subjectOf=id=>LivingInk.getSubject(id);
 const hasPearl=id=>['spineWave','wingedFlier','sentinelIK'].includes(subjectOf(id).archetype);
-const thumbCache=[{},{}];
-let thumbBatchId=0;
+
 const defaults={wet:.68,dry:.55,grain:.46,speed:1,flex:1,size:1,scaleMode:'fit',
-  opacity:1,monochrome:0,tintStrength:0,density:1,washSoftness:0,edgeFade:0,
-  tintHex:'#24272c',tintName:'sumi',blend:'normal',preset:'original'};
+  opacity:1,monochrome:1,tintStrength:0,density:1,washSoftness:0,edgeFade:0,
+  tintHex:'#24272c',tintName:'sumi',blend:'normal',preset:'sumi'};
 // Matches PROD_PX_PER_UNIT in apps/web/src/utils/sumieCritterRenderer.ts & HABITAT_STYLE (1.08)
 const PROD_APP_SCALE={
   sumi:{pxPerUnit:.31,habitatScale:1.08,spanUnits:400,prod:true},
@@ -68,7 +70,8 @@ const INK_SWATCHES=[
   {id:'slate',label:'Mist slate',light:'#536273',dark:'#a4b6ca'}
 ];
 const INK_PRESETS=[
-  {id:'original',label:'Original',cfg:{opacity:1,monochrome:0,tintName:'sumi',tintStrength:0,density:1,washSoftness:0,edgeFade:0,blend:'normal'}},
+  {id:'sumi',label:'Sumi ink',cfg:{opacity:1,monochrome:1,tintName:'sumi',tintStrength:0,density:1,washSoftness:0,edgeFade:0,blend:'normal'}},
+  {id:'original',label:'Watercolor',cfg:{opacity:1,monochrome:0,tintName:'sumi',tintStrength:0,density:1,washSoftness:0,edgeFade:0,blend:'normal'}},
   {id:'prod',label:'Prod (Yubai)',cfg:{opacity:.61,monochrome:.86,tintName:'sumi',tintStrength:0,density:.63,washSoftness:.10,edgeFade:0,blend:'normal'}},
   {id:'living',label:'Living Ink',cfg:{opacity:.64,monochrome:.76,tintName:'sumi',tintStrength:.42,density:.94,washSoftness:.44,edgeFade:.26,blend:'multiply'}},
   {id:'whisper',label:'Dawn Whisper',cfg:{opacity:.48,monochrome:.62,tintName:'dawn',tintStrength:.56,density:.84,washSoftness:.56,edgeFade:.38,blend:'multiply'}},
@@ -103,6 +106,7 @@ function liveInkStyle(invRenderDpr=1,bank=0,dryBrush=0){
   };
 }
 function syncInkControls(){
+  if(settings.preset==='sumi'||settings.preset==='original')setGalleryInk(settings.preset==='sumi'?'sumi':'color');
   document.documentElement.classList.toggle('blend-multiply',settings.blend==='multiply');
   all('#inkPresets button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.preset===settings.preset));
   all('#inkSwatches button').forEach(b=>{
@@ -124,7 +128,7 @@ function applyInkPreset(presetId){
   if(sw)settings.tintHex=settings.dark?sw.dark:sw.light;
   sliders.forEach(sync=>sync());
   syncInkControls();
-  dirty=true;
+  invalidate();
 }
 const CATCH_HITSTOP_HOLD_SEC=.032,CATCH_HITSTOP_RAMP_SEC=.036;
 function evalImpactSimAdvance(wallAge,holdSec=CATCH_HITSTOP_HOLD_SEC,rampSec=CATCH_HITSTOP_RAMP_SEC){
@@ -164,7 +168,14 @@ const state={id:'sumi',view:'code',preferredStudyView:'code',catalogKind:'all',m
   follow:false,wire:false,active:false,tx:0,ty:0,x:0,y:0,gx:0,gy:0,angle:0,burst:0,lag:new Rig.Spring(),
   field:new Field({breeze:[.26,-.03],current:[.18,.03]}),floraState:Object.create(null),landing:0,fallen:[],shedPrev:[],
   pearl:{active:false,age:0,catchTime:.96,duration:2.28,tx:0,ty:-.1,fromLeft:true,seq:0,cooldown:0,heronTarget:null,impactTriggered:false,impactWallAge:-1}};
-let tile,archiveIndex=0,prevTime=0,dirty=true,brushTimer;
+let tile,archiveIndex=0,prevTime=0,dirty=true,brushTimer,frameRequest=0;
+function requestFrame(){
+  if(!frameRequest)frameRequest=requestAnimationFrame(frame);
+}
+function invalidate(){
+  dirty=true;
+  requestFrame();
+}
 const stroke={
   enabled:false,playing:false,loop:false,layers:null,timeline:[],totalTime:0,time:0,
   tip:null,builtLayer:-1,builtCount:0,lastTime:-1,hold:0,
@@ -173,9 +184,16 @@ const stroke={
 };
 const live=['code','mesh'].map(key=>{
   const art=$('#'+key+' .art'),canvas=art.firstElementChild;
-  const renderer=new MeshRig.Renderer(canvas,location.hash==='#canvas2d');
-  canvas.addEventListener('repaint',()=>dirty=true);
-  return {key,art,canvas,renderer,overlay:art.lastElementChild};
+  // A visit to the gallery shouldn't compile two hidden stages' shaders.
+  let renderer;
+  canvas.addEventListener('repaint',invalidate);
+  return {key,art,canvas,overlay:art.lastElementChild,get renderer(){
+    if(!renderer){
+      renderer=new MeshRig.Renderer(canvas,location.hash==='#canvas2d');
+      document.body.dataset.renderer=renderer.backend;
+    }
+    return renderer;
+  }};
 });
 const habitatEl=(()=>{
   const art=$('#habitat .art'),canvas=art.firstElementChild,overlay=art.lastElementChild;
@@ -186,6 +204,32 @@ const legacyEl=(()=>{
   return {key:'legacy',art,canvas,overlay,dpr:1,stage:new LegacyCritters.Stage(canvas,overlay)};
 })();
 const ref=$('#reference canvas');
+// The studio can stream the preset's paintings while the field and controls
+// are live. Repeated subjects share brushwork, never positions or simulation.
+function prepareHabitat(scene){
+  const {dark,wet,dry}=settings;
+  const key=[dark,wet,dry].join('/');
+  if(scene.brushKey===key)return;
+  if(scene.brushKey)scene.setBrush({wet,dry},dark);
+  scene.brushKey=key;
+  const jobs=scene.paintJobs=new Map();
+  const {actors,renderer}=scene.habitat;
+  for(const actor of actors){
+    actor.layers=[];
+    const {id,brush}=actor;
+    if(jobs.has(id))continue;
+    jobs.set(id,{id,brush,ready:art=>{
+      if(habitatEl.scene!==scene||scene.paintJobs!==jobs)return;
+      for(const other of actors)if(other.id===id){
+        renderer.remove(other);
+        other.layers=art.layers;
+      }
+      jobs.delete(id);
+      invalidate();
+    }});
+  }
+  thumbnails();
+}
 function ensureHabitat(reset=false){
   if(reset&&habitatEl.scene){habitatEl.scene.dispose();habitatEl.scene=null}
   if(!habitatEl.scene){
@@ -197,6 +241,8 @@ function ensureHabitat(reset=false){
       brush:{wet:settings.wet,dry:settings.dry},
       width:w,height:h,dpr:habitatEl.dpr||1
     });
+    document.body.dataset.renderer=habitatEl.scene.habitat.renderer.backend;
+    prepareHabitat(habitatEl.scene);
   }
   return habitatEl.scene;
 }
@@ -206,12 +252,12 @@ function setHabitatPreset(presetId){
   $('#habitatTitle').textContent=meta.name;
   all('#habitatPresets button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.preset===meta.id));
   if(state.view==='habitat'){
-    ensureHabitat(true);
+    ensureHabitat(true);syncStudyUrl();
     updateMeta();
   }else if(habitatEl.scene){
     habitatEl.scene.dispose();habitatEl.scene=null;
   }
-  dirty=true;
+  invalidate();
 }
 function sheet(){
   const c=$('#paper'),ctx=c.getContext('2d');
@@ -233,13 +279,24 @@ function resize(){
     size(el.canvas,w,h);if(el.overlay)size(el.overlay,w,h);
     if(el===habitatEl&&habitatEl.scene)habitatEl.scene.resize(w,h,el.dpr);
   }
-  drawRef();updateScaleUI();dirty=true;
+  drawRef();updateScaleUI();invalidate();
+}
+function loadScan(key){
+  if(!ASSETS[key]||images[key])return;
+  const image=images[key]=new Image();
+  image.onload=()=>{if(state.id===key){drawRef();invalidate()}};
+  // Keep a failed request out of the per-frame loading path.
+  image.onerror=()=>{image.failed=true};
+  image.src=ASSETS[key];
 }
 function ink(id){
-  if(!images[id])return null;
+  if(!ASSETS[id])return null;
+  if(!images[id]){loadScan(id);return null}
+  if(!images[id].complete||!images[id].naturalWidth)return null;
   const cache=inks[+settings.dark];return cache[id]||(cache[id]=MeshRig.pigment(images[id],settings.dark));
 }
 function drawRef(){
+  if(state.view!=='compare')return;
   const w=ref.width,h=ref.height,ctx=ref.getContext('2d');
   ctx.clearRect(0,0,w,h);
   const src=ink(state.id);
@@ -269,71 +326,7 @@ function updateScaleUI(){
 }
 function setScaleMode(modeName){
   settings.scaleMode=modeName==='app'?'app':'fit';
-  drawRef();updateScaleUI();dirty=true;
-}
-function paintThumb(id,dark){
-  const cache=thumbCache[+dark];
-  if(cache[id])return cache[id];
-  const c=Paper.canvas(136),ctx=c.getContext('2d');
-  ctx.imageSmoothingQuality='high';
-  // Show the actual brushwork in both browsers, including the scanned species.
-  // A half-scale study uses one sixteenth of the working pixels of a live rig.
-  const layers=LivingInk.paint(id,{dark,scale:.5});
-  for(const l of layers)ctx.drawImage(l.source,0,0,c.width,c.height);
-  return cache[id]=c;
-}
-function thumbnails(){
-  const token=++thumbBatchId,dark=settings.dark;
-  const pending=all('#species button');
-  function chunk(){
-    if(token!==thumbBatchId)return;
-    const deadline=performance.now()+8;
-    do{
-      const el=pending.shift(),id=el.dataset.id,thumb=paintThumb(id,dark);
-      const plate=$('#plates [data-id="'+id+'"]');
-      for(const button of [el,plate]){
-        const ctx=button.firstElementChild.getContext('2d');
-        ctx.clearRect(0,0,136,136);
-        ctx.drawImage(thumb,0,0);
-      }
-    }while(pending.length&&performance.now()<deadline);
-    if(pending.length)requestAnimationFrame(chunk);
-  }
-  if(pending.length)requestAnimationFrame(chunk);
-}
-function initIndex(){
-  const dialog=$('#index'),find=$('#find'),plates=$('#plates');
-  for(const subject of catalog){
-    const {id,name,kind,group,archetype,summary}=subject;
-    const b=document.createElement('button');
-    b.dataset.id=id;
-    b.dataset.text=[name,id,kind,group,archetype,summary].join(' ').toLowerCase();
-    b.title=summary;
-    b.append(Paper.canvas(136),name);
-    b.onclick=()=>{
-      dialog.close();
-      if(state.catalogKind!=='all'&&state.catalogKind!==kind)filterCatalog('all');
-      select(id);
-    };
-    plates.append(b);
-  }
-  find.oninput=()=>{
-    const words=find.value.trim().toLowerCase().split(/\s+/);
-    for(const b of plates.children)b.hidden=!words.every(word=>b.dataset.text.includes(word));
-    $('#empty').hidden=!!plates.querySelector('button:not([hidden])');
-    plates.scrollTop=0;
-  };
-  find.onkeydown=e=>{
-    if(e.key==='Enter'&&!e.isComposing)plates.querySelector('button:not([hidden])')?.click();
-  };
-  $('#browse').onclick=()=>{
-    find.value='';find.oninput();
-    for(const b of plates.children)b.setAttribute('aria-pressed',b.dataset.id===state.id);
-    dialog.showModal();
-    find.focus();
-    plates.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
-  };
-  $('#closeIndex').onclick=()=>dialog.close();
+  drawRef();updateScaleUI();invalidate();
 }
 function clearCanvas(c){
   const ctx=c.getContext('2d',{willReadFrequently:true});
@@ -376,6 +369,7 @@ function timeFromStepFloat(val){
 }
 function setStrokePlaying(val){
   stroke.playing=val;
+  if(val)requestFrame();
   const btn=$('#strokePlay');
   if(btn){
     icon(btn.firstElementChild,val?'pause':'play');
@@ -384,6 +378,7 @@ function setStrokePlaying(val){
 }
 function updateStrokeUI(countText,detailText,stepFloat){
   const total=stroke.timeline.length,scrub=$('#strokeScrub');
+  markLayer(stepFloat);
   $('#strokeCount').textContent=countText;
   $('#strokeDetail').textContent=detailText?'· '+detailText:'';
   if(scrub){
@@ -461,61 +456,78 @@ function syncStrokeFrame(force=false){
     updateStrokeUI((idx+1)+' / '+tl.length,entry.partName+' · '+entry.label,idx+p);
   }
 }
+function revealPainting(){
+  for(const [i,layer] of (stroke.layers??[]).entries()){
+    live[0].renderer.setHidden(i,false);
+    live[0].renderer.updateSource(i,layer.finished);
+  }
+}
 function setStrokeMode(on){
   stroke.enabled=on;
   $('#strokeMode').checked=on;
   $('#strokeBar').hidden=!on;
+  refreshStudyMode();
+  resize();
   if(on){
     if(state.view==='mesh'||state.view==='legacy'||state.view==='habitat')changeView(hasScan(state.id)?'compare':'code');
     if(!stroke.layers){repaint(true);return}
     stroke.time=0;stroke.hold=0;stroke.lastTime=-1;
-    setStrokePlaying(true);syncStrokeFrame(true);dirty=true;
+    setStrokePlaying(true);syncStrokeFrame(true);invalidate();
   }else{
     setStrokePlaying(false);stroke.tip=null;
-    if(stroke.layers){
-      for(let i=0;i<stroke.layers.length;i++){
-        live[0].renderer.setHidden(i,false);
-        live[0].renderer.updateSource(i,stroke.layers[i].finished);
-      }
-    }
-    dirty=true;
+    revealPainting();
+    invalidate();
   }
 }
 function replayStroke(){
-  if(!stroke.enabled)setStrokeMode(true);
+  if(!stroke.enabled){setStrokeMode(true);return}
   stroke.time=0;stroke.hold=0;stroke.lastTime=-1;
-  setStrokePlaying(true);syncStrokeFrame(true);dirty=true;
+  setStrokePlaying(true);syncStrokeFrame(true);invalidate();
+}
+function seekStroke(step){
+  setStrokePlaying(false);
+  stroke.hold=0;
+  stroke.time=timeFromStepFloat(step);
+  syncStrokeFrame(true);invalidate();
 }
 function stepStroke(delta){
   if(!stroke.enabled||!stroke.timeline.length)return;
-  setStrokePlaying(false);stroke.hold=0;
   const cur=stepFloatFromTime(stroke.time);
   const target=delta>0
     ?Math.min(stroke.timeline.length,Math.floor(cur+1e-4)+1)
     :Math.max(0,Math.ceil(cur-1e-4)-1);
-  stroke.time=timeFromStepFloat(target);
-  syncStrokeFrame(true);dirty=true;
+  seekStroke(target);
 }
 function repaint(restartStroke=false){
   clearTimeout(brushTimer);
-  if(habitatEl.scene)habitatEl.scene.setBrush({wet:settings.wet,dry:settings.dry},settings.dark);
-  if(stroke.enabled){
-    const wasEnd=stroke.totalTime>0&&stroke.time>=stroke.totalTime;
-    const prevRatio=stroke.totalTime>0?stroke.time/stroke.totalTime:0;
-    const layers=Creatures.paint(state.id,settings,true);
-    live[0].renderer.set(state.id,layers);
-    buildStrokeTimeline(layers);
-    if(restartStroke){
-      stroke.time=0;stroke.hold=0;setStrokePlaying(true);
-    }else{
-      stroke.time=wasEnd?stroke.totalTime:prevRatio*stroke.totalTime;
-    }
-    syncStrokeFrame(true);
-  }else{
-    stroke.layers=null;
-    live[0].renderer.set(state.id,Creatures.paint(state.id,settings,false));
+  if(state.view==='habitat'){
+    prepareHabitat(ensureHabitat());
+    stroke.pending=true;
+  }else paintStudy(restartStroke);
+  invalidate();
+  scheduleFilmstrips(20);
+}
+function paintStudy(restartStroke=false){
+  stroke.pending=false;
+  const key=[state.id,settings.dark,settings.wet,settings.dry,settings.grain].join('/');
+  if(stroke.paintKey===key){
+    if(!stroke.enabled)revealPainting();
+    else if(restartStroke)replayStroke();
+    refreshStudyMode();
+    return;
   }
-  dirty=true;
+  const prevRatio=stroke.totalTime>0?stroke.time/stroke.totalTime:0;
+  const layers=Creatures.paint(state.id,settings,true);
+  live[0].renderer.set(state.id,layers);
+  stroke.paintKey=key;
+  buildStrokeTimeline(layers);
+  stroke.time=restartStroke?0:prevRatio*stroke.totalTime;
+  listLayers(layers);
+  if(stroke.enabled){
+    if(restartStroke)setStrokePlaying(true);
+    syncStrokeFrame(true);
+  }
+  invalidate();
   // The rig pivot can be far from the optical center (jellyfish bell,
   // tadpole skull). Fit the actual ink, leaving the rig origins untouched.
   if(!hasScan(state.id)){
@@ -536,17 +548,16 @@ function repaint(restartStroke=false){
     extremities[state.id]=[...edges];
     artworkCenters[state.id]=[(x0+x1)/2,(y0+y1)/2];
   }
-  if(typeof scheduleFilmstrips==='function')scheduleFilmstrips(20,true);
 }
 function setLegacySpecies(sp){
   legacyEl.stage.species=sp;
   all('#legacySpecies button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sp===sp));
-  dirty=true;
+  invalidate();
 }
 function setLegacyTint(tint){
   legacyEl.stage.tint=tint;
   all('#legacyTints button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tint===tint));
-  dirty=true;
+  invalidate();
 }
 function setLegacyFullOpacity(full){
   legacyEl.stage.fullOpacity=full;
@@ -555,7 +566,7 @@ function setLegacyFullOpacity(full){
     btn.setAttribute('aria-pressed',full);
     btn.textContent=full?'100%':'45%';
   }
-  dirty=true;
+  invalidate();
 }
 function setDropBtn(active){
   const btn=$('#dropPearl');
@@ -580,7 +591,7 @@ function updateMeta(){
   }
   const subj=subjectOf(state.id);
   const group=subj.group?subj.group+' · ':'';
-  el.innerHTML='<strong>'+(subj.name||subj.id)+'</strong> · '+group+subj.archetype+(subj.summary?' · '+subj.summary:'');
+  el.innerHTML='<strong>'+(subj.name||subj.id)+'</strong> · '+group+rigTitle(subj.archetype)+(subj.summary?' · '+subj.summary:'');
 }
 function updateTip(){
   if(state.view==='habitat'){
@@ -599,6 +610,7 @@ function updateTip(){
 }
 function filterCatalog(kind){
   state.catalogKind=kind;
+  thumbnails();
   all('#catalogFilter button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===kind));
   let visible=0;
   for(const b of all('#species button')){
@@ -615,7 +627,7 @@ function triggerStudioField(nx=0,ny=0){
   state.landing+=1.35;
   state.burst=1;
   if(!state.playing)playing(true);
-  dirty=true;
+  invalidate();
 }
 function dropPearl(tx,ty,fromLeft){
   if(state.view==='habitat'){
@@ -623,7 +635,7 @@ function dropPearl(tx,ty,fromLeft){
     const w=habitatEl.canvas.width||960,h=habitatEl.canvas.height||560;
     scene.pulse(typeof tx==='number'?(tx*.5+.5)*w:w*.5,typeof ty==='number'?(ty*.5+.5)*h:h*.5);
     if(!state.playing)playing(true);
-    dirty=true;
+    invalidate();
     return;
   }
   if(!hasPearl(state.id)){
@@ -651,7 +663,7 @@ function dropPearl(tx,ty,fromLeft){
   p.age=0;p.active=true;p.cooldown=0;p.impactTriggered=false;p.impactWallAge=-1;
   setDropBtn(true);
   if(!state.playing)playing(true);
-  dirty=true;
+  invalidate();
 }
 function stopPearl(){
   state.pearl.active=false;state.pearl.cooldown=0;state.pearl.impactTriggered=false;state.pearl.impactWallAge=-1;
@@ -668,17 +680,22 @@ function syncScanNav(){
     btn.title=scan?'':'Available for reference-backed studies';
   }
 }
-function select(id){
+function select(id,initialView){
   clearFilmInspect(false);
+  if(images[id]?.failed)delete images[id];
   Object.assign(state,{id,t:0,wingPhase:0,swimPhase:0,active:false,x:0,y:0,angle:0,burst:0,lag:new Rig.Spring(),
     floraState:Object.create(null),landing:0,fallen:[],shedPrev:[]});
   all('#species button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id&&state.view!=='habitat'));
   const activeBtn=$('#species [data-id="'+id+'"]');
-  if(activeBtn&&activeBtn.scrollIntoView)activeBtn.scrollIntoView({inline:'nearest',block:'nearest',behavior:'smooth'});
+  if(activeBtn){
+    // A direct rig or replay link should open with the chosen study in view.
+    const instant=gallery.navigating||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    activeBtn.scrollIntoView({inline:gallery.navigating?'center':'nearest',block:'nearest',behavior:instant?'instant':'smooth'});
+  }
   setLegacySpecies(LegacyCritters.MAP_FROM_STUDIO[id]||'koi');
   syncScanNav();
-  if(hasScan(id)){
-    live[1].renderer.set(id,[{part:'scan',source:ink(id)}]);
+  if(initialView)changeView(initialView);
+  else if(hasScan(id)){
     if(state.view==='habitat'||state.view==='legacy')changeView(state.preferredStudyView);
     else if(state.view==='code'&&state.preferredStudyView==='compare'&&!stroke.enabled)changeView('compare');
   }else{
@@ -690,22 +707,27 @@ function select(id){
 }
 function theme(){
   document.documentElement.classList.toggle('dark',settings.dark);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',settings.dark?'#141824':'#f5f1e8');
   $('#theme').setAttribute('aria-pressed',settings.dark);
   $('#theme span').textContent=settings.dark?'Aizome Nocturne':'Dawn Paper';
   $('#theme').title='Switch to '+(settings.dark?'Dawn Paper':'Aizome Nocturne');
   $('#theme').setAttribute('aria-label',$('#theme').title);
   icon($('#theme i'),settings.dark?'moon':'sun');
-  tile=Paper.substrate(settings.dark);sheet();thumbnails();drawRef();
+  clearPortraits(true);
+  tile=Paper.substrate(settings.dark);sheet();
   const sw=INK_SWATCHES.find(s=>s.id===settings.tintName);
   if(sw)settings.tintHex=settings.dark?sw.dark:sw.light;
   syncInkControls();
-  if(hasScan(state.id))live[1].renderer.set(state.id,[{part:'scan',source:ink(state.id)}]);
+  if(inGallery())return;
+  drawRef();
   repaint();
 }
 function changeView(view,remember=true){
   if((view==='compare'||view==='mesh')&&!hasScan(state.id))view='code';
   if(remember&&(view==='compare'||view==='code'||view==='mesh'))state.preferredStudyView=view;
   state.view=view;$('#studies').dataset.view=view;state.active=false;
+  thumbnails();
+  refreshStudyMode();
   all('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));
   all('#species button').forEach(b=>b.setAttribute('aria-pressed',view!=='habitat'&&b.dataset.id===state.id));
   for(const {key} of [...live,legacyEl]){
@@ -720,21 +742,22 @@ function changeView(view,remember=true){
     stopPearl();
     if(stroke.enabled)setStrokeMode(false);
     resize();
-    ensureHabitat();
+    prepareHabitat(ensureHabitat());
   }else{
     resize();
+    if(stroke.pending)paintStudy();
   }
-  syncActionButton();updateMeta();updateTip();
+  syncActionButton();updateMeta();updateTip();syncStudyUrl();
 }
 function mode(name){
   state.mode=name;all('#loops button').forEach(b=>b.setAttribute('aria-pressed',b.textContent.toLowerCase()===name));
   if(name==='pearl'){if(!state.pearl.active)dropPearl()}
   else stopPearl();
-  updateTip();dirty=true;
+  updateTip();invalidate();
 }
 function playing(value){
   state.playing=value;$('#play span').textContent=value?'Pause':'Play';icon($('#play i'),value?'pause':'play');
-  if(value&&typeof clearFilmInspect==='function')clearFilmInspect(false);
+  if(value){clearFilmInspect(false);requestFrame()}
   if(stroke.enabled){
     if(!value)setStrokePlaying(false);
     else if(stroke.time<stroke.totalTime)setStrokePlaying(true);
@@ -748,7 +771,7 @@ function follow(on){
 function original(index){
   archiveIndex=(index+keys.length)%keys.length;
   const key=keys[archiveIndex];
-  $('#painting').src=images[key].src;$('#painting').alt=names[key]+' original watercolor';
+  $('#painting').src=images[key]?.src||ASSETS[key];$('#painting').alt=names[key]+' original watercolor';
   $('#originalTitle').textContent=names[key];$('#count').textContent='0'+(archiveIndex+1)+' / 06';
 }
 const sliders=[];
@@ -765,10 +788,10 @@ function range(key,label,min,max,step,targetSel){
   }
   input.oninput=()=>{
     settings[key]=+input.value;sync();
-    if(shader){settings.preset='custom';syncInkControls();dirty=true;return}
-    if(key==='size'){drawRef();updateScaleUI();dirty=true;return}
+    if(shader){settings.preset='custom';syncInkControls();invalidate();return}
+    if(key==='size'){drawRef();updateScaleUI();invalidate();return}
     if(key==='grain')sheet();
-    if(motion){dirty=true;if(key==='flex'&&typeof scheduleFilmstrips==='function')scheduleFilmstrips(75)}else{clearTimeout(brushTimer);brushTimer=setTimeout(repaint,95)}
+    if(motion){invalidate();if(key==='flex'&&typeof scheduleFilmstrips==='function')scheduleFilmstrips(75)}else{clearTimeout(brushTimer);brushTimer=setTimeout(repaint,95)}
   };
   sliders.push(sync);sync();
 }
@@ -789,7 +812,7 @@ function controls(){
     b.append(Paper.canvas(136),label);
     b.onclick=()=>select(s.id);$('#species').append(b);
   }
-  initIndex();
+  initGallery();
   for(const pr of Habitats.PRESETS){
     const b=document.createElement('button');b.dataset.preset=pr.id;b.textContent=pr.name;
     b.title=pr.summary;
@@ -821,17 +844,17 @@ function controls(){
     b.onclick=()=>{
       settings.tintName=sw.id;settings.tintHex=settings.dark?sw.dark:sw.light;
       if(settings.tintStrength<.05){settings.tintStrength=.55;sliders.forEach(sync=>sync())}
-      settings.preset='custom';syncInkControls();dirty=true;
+      settings.preset='custom';syncInkControls();invalidate();
     };
     $('#inkSwatches').append(b);
   }
   $('#inkColor').oninput=e=>{
     settings.tintName='custom';settings.tintHex=e.target.value;
     if(settings.tintStrength<.05){settings.tintStrength=.55;sliders.forEach(sync=>sync())}
-    settings.preset='custom';syncInkControls();dirty=true;
+    settings.preset='custom';syncInkControls();invalidate();
   };
   for(const b of all('#inkBlend button')){
-    b.onclick=()=>{settings.blend=b.dataset.blend;settings.preset='custom';syncInkControls();dirty=true};
+    b.onclick=()=>{settings.blend=b.dataset.blend;settings.preset='custom';syncInkControls();invalidate()};
   }
   for(const b of all('#scaleMode button')){
     b.onclick=()=>setScaleMode(b.dataset.scale);
@@ -884,7 +907,7 @@ function controls(){
   $('#dropPearl').onclick=()=>dropPearl();
   $('#theme').onclick=()=>{settings.dark=!settings.dark;theme()};
   $('#play').onclick=()=>playing(!state.playing);
-  $('#strokeMode').onchange=e=>setStrokeMode(e.target.checked);
+  $('#strokeMode').onchange=e=>{clearFilmInspect();setStrokeMode(e.target.checked)};
   $('#strokePlay').onclick=()=>{
     if(!stroke.enabled)return;
     if(!stroke.playing&&stroke.time>=stroke.totalTime){replayStroke();return}
@@ -898,13 +921,8 @@ function controls(){
     $('#strokeLoop').setAttribute('aria-pressed',stroke.loop);
     if(stroke.loop&&stroke.enabled&&stroke.time>=stroke.totalTime&&!stroke.playing){replayStroke()}
   };
-  $('#strokeScrub').oninput=e=>{
-    if(!stroke.enabled)return;
-    setStrokePlaying(false);stroke.hold=0;
-    stroke.time=timeFromStepFloat(+e.target.value);
-    syncStrokeFrame(true);dirty=true;
-  };
-  $('#wire').onchange=e=>{state.wire=e.target.checked;dirty=true;if(typeof scheduleFilmstrips==='function')scheduleFilmstrips(30)};
+  $('#strokeScrub').oninput=e=>{if(stroke.enabled)seekStroke(+e.target.value)};
+  $('#wire').onchange=e=>{state.wire=e.target.checked;refreshStudyMode();invalidate();scheduleFilmstrips(30)};
   $('#follow').onchange=e=>follow(e.target.checked);
   for(const s of LegacyCritters.SPECIES){
     const b=document.createElement('button');b.dataset.sp=s.id;b.textContent=s.short;
@@ -926,7 +944,13 @@ function controls(){
     sheet();select(state.id);
   };
   document.addEventListener('keydown',e=>{
-    if($('#index').open)return;
+    if($('#reuse').open)return;
+    if(inGallery()){
+      if(e.code==='Space'&&!e.repeat&&!e.target.closest('input,button')){
+        e.preventDefault();galleryPlaying(!gallery.playing);
+      }
+      return;
+    }
     if($('#archive').open){
       if(e.key==='ArrowRight')original(archiveIndex+1);
       if(e.key==='ArrowLeft')original(archiveIndex-1);
@@ -994,7 +1018,7 @@ function controls(){
       scene.setPointer(px,py,true);
       scene.pulse(px,py);
       if(!state.playing)playing(true);
-      dirty=true;
+      invalidate();
     };
   }
 }
@@ -1203,6 +1227,11 @@ function draw(){
     return;
   }
   const {id,t,x,y,mode,burst,lag,pearl}=state;
+  if(state.view==='compare'||state.view==='mesh'){
+    const scan=live[1].renderer,source=ink(id);
+    // Don't deform the last subject's mesh while its replacement loads.
+    if((scan.layers[0]?.source??null)!==source)scan.set(id,source?[{part:'scan',source}]:[]);
+  }
   const spec=Rig.specs[id],subj=subjectOf(id);
   const pearlOn=pearl.active&&hasPearl(id);
   const baseExtra={flex:settings.flex,field:state.field,state:state.floraState,landing:state.landing,dt:1/60};
@@ -1568,8 +1597,15 @@ function draw(){
   dirty=false;
 }
 function frame(time){
+  frameRequest=0;
   const dt=Math.min(.05,Math.max(0,(time-prevTime)*.001));prevTime=time;
-  const open=$('#archive').open||$('#index').open;
+  if(inGallery()){
+    galleryFrame(time,dt);
+    if(gallery.playing&&gallery.actors.size&&!$('#reuse').open)requestFrame();
+    return;
+  }
+  if(gallery.layout)measurePortraits();
+  const open=$('#archive').open||$('#reuse').open;
   if(state.playing&&!open){advance(dt*settings.speed);dirty=true}
   if(stroke.enabled&&stroke.playing&&!open){
     if(stroke.time<stroke.totalTime){
@@ -1582,14 +1618,16 @@ function frame(time){
       setStrokePlaying(false);
     }
   }
-  if(dirty)draw();requestAnimationFrame(frame);
+  if(dirty)draw();
+  if(!open&&(state.playing||stroke.enabled&&stroke.playing))requestFrame();
 }
 async function start(){
-  await Promise.all(keys.map(key=>new Promise((resolve,reject)=>{
-    const image=images[key]=new Image();image.onload=resolve;image.onerror=reject;image.src=ASSETS[key];
-  })));
-  Paper.cotton();tile=Paper.substrate(false);controls();initFilmstrips();thumbnails();
+  painter.warm();
   const params=new URLSearchParams(location.search);
+  Paper.cotton();tile=Paper.substrate(false);controls();initFilmstrips();
+  if(params.get('theme')==='dark'){settings.dark=true;theme()}
+  if(params.get('ink')==='color')applyInkPreset('original');
+  else thumbnails();
   const qStrip=params.get('strip');
   if(qStrip&&['stoop','catch','cycle','both'].includes(qStrip)){
     film.mode=qStrip;
@@ -1600,14 +1638,27 @@ async function start(){
   const qSize=parseFloat(params.get('size'));
   if(Number.isFinite(qSize)&&qSize>=.35&&qSize<=1.8){settings.size=qSize;sliders.forEach(sync=>sync())}
   const qSpecies=params.get('species');
-  select(qSpecies&&Rig.specs[qSpecies]?qSpecies:'sumi');
+  const inspect=params.get('inspect');
+  const subject=catalog.find(s=>s.id===qSpecies);
+  playing(state.playing);
   const habitat=params.get('habitat'),view=params.get('view');
-  if(Habitats.PRESETS.some(pr=>pr.id===habitat)){
-    setHabitatPreset(habitat);changeView('habitat');
-  }else if(['compare','mesh','code','legacy','habitat'].includes(view))changeView(view);
-  resize();playing(state.playing);updateTip();
-  window.addEventListener('resize',resize);
-  document.body.dataset.renderer=live[0].renderer.backend;draw();requestAnimationFrame(frame);
+  const preset=Habitats.PRESETS.find(pr=>pr.id===habitat);
+  if(preset)setHabitatPreset(habitat);
+  if(view!=='gallery'&&(subject||preset||view||inspect||qStrip||qScale||qSize)){
+    const initialView=preset?'habitat':['compare','mesh','legacy','habitat'].includes(view)?view:'code';
+    openStudy(subject?.id||'sumi',initialView==='code'?inspect:'live',initialView,false);
+  }else sheet();
+  window.addEventListener('resize',()=>{
+    // Resizing clears the backing surface, even on a paused study.
+    if(inGallery()){sheet();return}
+    resize();
+    draw();
+  });
+  for(const dialog of [$('#archive'),$('#reuse')])dialog.addEventListener('close',()=>{
+    prevTime=performance.now();
+    requestFrame();
+  });
+  requestFrame();
 }
 
 // --- Staged Crane Dive -> Catch -> Upward Swoop controller (mirrors sumieCritterRenderer.ts) ---
@@ -1690,8 +1741,9 @@ const film={
   dir:1,
   guides:true,
   timer:0,
-  dirtyLayers:true,
-  speciesKey:'',
+  near:typeof IntersectionObserver==='undefined',
+  pending:false,
+  speciesKey:null,
   renderer:null,
   scratch:null,
   inspect:null,
@@ -1703,16 +1755,11 @@ function ensureFilmRenderer(){
     film.scratch.width=FILM_W;film.scratch.height=FILM_H;
     film.renderer=new MeshRig.Renderer(film.scratch,location.hash==='#canvas2d');
   }
-  const key=state.id+'|'+(settings.dark?1:0)+'|'+settings.wet.toFixed(2)+'|'+settings.dry.toFixed(2);
-  if(film.dirtyLayers||film.speciesKey!==key){
-    const srcLayers=live[0].renderer.layers;
-    if(srcLayers&&srcLayers.length){
-      film.renderer.set(state.id,srcLayers.map(l=>({part:l.mesh.part,source:l.source})));
-    }else{
-      film.renderer.set(state.id,Creatures.paint(state.id,settings,false));
-    }
-    film.speciesKey=key;
-    film.dirtyLayers=false;
+  if(stroke.pending)paintStudy();
+  if(film.speciesKey!==stroke.paintKey){
+    // Use the finished paintings even if a live layer is partially revealed.
+    film.renderer.set(state.id,stroke.layers);
+    film.speciesKey=stroke.paintKey;
   }
   return film.renderer;
 }
@@ -1721,12 +1768,12 @@ function clearFilmInspect(redraw=true){
   film.inspect=null;film.activeCellKey='';
   all('.film-cell[aria-pressed=true]').forEach(b=>b.setAttribute('aria-pressed','false'));
   const res=$('#filmResume');if(res)res.hidden=true;
-  if(redraw){dirty=true}
+  if(redraw){invalidate()}
 }
-function scheduleFilmstrips(delay=70,rebind=false){
-  if(rebind)film.dirtyLayers=true;
+function scheduleFilmstrips(delay=70){
+  film.pending=true;
   clearTimeout(film.timer);
-  if(!film.open)return;
+  if(!film.open||!film.near||inGallery())return;
   film.timer=setTimeout(renderFilmstrips,delay);
 }
 function meshAbsAreaRig(mesh,pose){
@@ -2057,7 +2104,8 @@ function buildStripFrames(stripKind){
   return {title:isBird?'Full Wingbeat Cycle · 0°–360° (24 frames)':'Full Motion Cycle · 0°–360° (24 frames)',frames};
 }
 function renderFilmstrips(){
-  if(!film.open)return;
+  if(!film.open||inGallery())return;
+  film.pending=false;
   const host=$('#filmContent');
   if(!host)return;
   const renderer=ensureFilmRenderer();
@@ -2157,7 +2205,7 @@ function renderFilmstrips(){
         cell.setAttribute('aria-pressed','true');
         const res=$('#filmResume');if(res)res.hidden=false;
         if(state.playing)playing(false);
-        dirty=true;
+        invalidate();
       };
       cell.append(meta,cv,stat);
       grid.append(cell);
@@ -2171,6 +2219,14 @@ function renderFilmstrips(){
   }
 }
 function initFilmstrips(){
+  if(typeof IntersectionObserver==='function'){
+    const observer=new IntersectionObserver(([entry])=>{
+      film.near=entry.isIntersecting;
+      if(!film.near)clearTimeout(film.timer);
+      else if(film.pending)scheduleFilmstrips(0);
+    },{rootMargin:'180px'});
+    observer.observe($('#filmstrips'));
+  }
   for(const b of all('#filmMode button')){
     b.onclick=()=>{
       film.mode=b.dataset.strip;
@@ -2202,4 +2258,4 @@ function initFilmstrips(){
     if(film.open)renderFilmstrips();
   };
 }
-start().catch(err=>{$('#tip').textContent='Unable to load the studio. '+err.message;console.error(err)});
+start().catch(err=>{document.body.classList.remove('in-gallery');$('#tip').textContent='Unable to load the studio. '+err.message;console.error(err)});

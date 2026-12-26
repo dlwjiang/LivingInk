@@ -106,36 +106,61 @@ const Paper = (() => {
       const r=(raw[ri]*A+raw[k]*B+raw[l]*C+raw[m]*D)/alpha;
       const g=(raw[ri+1]*A+raw[k+1]*B+raw[l+1]*C+raw[m+1]*D)/alpha;
       const bl=(raw[ri+2]*A+raw[k+2]*B+raw[l+2]*C+raw[m+2]*D)/alpha;
-      const n=(tooth*14+mottle*15+other*5+jitter(x,y,seed)*8)*amount;
-      const shade=.18+.82*(dark?r:255-r)/255;
-      out[oi]=r+n*shade;out[oi+1]=g+n*shade;out[oi+2]=bl+n*shade;
-      out[oi+3]=alpha*(1+(tooth*.082+mottle*.091)*amount);
+      const grain=(tooth*9+mottle*10+other*4+jitter(x,y,seed)*6)*amount;
+      const pool=pools[((floor(x/sc)+seed)&511)+((floor(y/sc)+seed*37)&511)*N]*wet;
+      const shade=.14+.86*(dark?r:255-r)/255;
+      const tint=grain*shade+pool*(dark?1:-1)*(12+48*shade);
+      // Neutralise pigment once, before both the thumbnail and mesh take their pixels.
+      // Keep the dry skips and transparent edges identical to the watercolor wash.
+      if(opts.ink==='sumi'){
+        out[oi]=out[oi+1]=out[oi+2]=.299*r+.587*g+.114*bl+tint;
+      }else{
+        out[oi]=r+tint;out[oi+1]=g+tint;out[oi+2]=bl+tint;
+      }
+      out[oi+3]=alpha*(1+(tooth*.056+mottle*.072)*amount+pool*(.54-.31*alpha/255));
     }
     dstCtx.putImageData(outIm,x0,y0);
     if(!bounds){
-      dstCanvas._crop={x:x0,y:y0,w:bw,h:bh,fullW:w,pixels:out};
+      dstCanvas._crop={x:x0,y:y0,w:bw,h:bh,fullW:w,pixels:out,neutral:opts.ink==='sumi'};
     }
     return dstCanvas;
   }
   function canvas(w,h=w){
+    if(typeof document==='undefined')return new OffscreenCanvas(w,h);
     const c=document.createElement('canvas');c.width=w;c.height=h;return c;
   }
   const height=new Float32Array(N*N);
+  // Coarse pigment pools sampled in painting space. This field stays fixed as
+  // a wash is replayed, across thumbnail resolutions and along moving joints.
+  const pools=new Float32Array(N*N);
   let ready=false;
   function cotton(){
     if(ready)return;
     ready=true;
     const rng=random(73);
-    for(const [n,gain] of [[8,.14],[32,.22],[64,.25],[128,.48],[256,.78],[512,1.4]]){
-      const vals=Float32Array.from({length:n*n},()=>rng()-.5);
+    // The two axes sample the same grid. Compute each index and weight
+    // once per octave, keeping the seeded sequence and float writes intact.
+    const cell=new Uint16Array(N),next=new Uint16Array(N),f=new Float64Array(N);
+    function octave(dst,n,gain,ease){
+      const samples=new Float32Array(n*n);
+      for(let i=0;i<samples.length;i++)samples[i]=rng()-.5;
+      for(let i=0;i<N;i++){
+        const pos=i*n/N;
+        cell[i]=floor(pos);
+        next[i]=(cell[i]+1)%n;
+        f[i]=ease?smoothstep(pos-cell[i]):pos-cell[i];
+      }
       for(let y=0;y<N;y++){
-        const v=y*n/N,b=floor(v)*n,d=(b+n)%(n*n),fy=v%1;
+        const y0=cell[y]*n,y1=next[y]*n,fy=f[y];
         for(let x=0;x<N;x++){
-          const u=x*n/N,a=floor(u),c=(a+1)%n,fx=u%1;
-          height[x+y*N]+=gain*((1-fy)*((1-fx)*vals[b+a]+fx*vals[b+c])+fy*((1-fx)*vals[d+a]+fx*vals[d+c]));
+          const x0=cell[x],x1=next[x],fx=f[x];
+          dst[y*N+x]+=gain*((1-fy)*((1-fx)*samples[y0+x0]+fx*samples[y0+x1])+
+            fy*((1-fx)*samples[y1+x0]+fx*samples[y1+x1]));
         }
       }
     }
+    for(const [n,gain] of [[8,.14],[32,.22],[64,.25],[128,.48],[256,.78],[512,1.4]])octave(height,n,gain,false);
+    for(const [n,gain] of [[14,.64],[32,.55],[72,.36],[147,.26]])octave(pools,n,gain,true);
     for(let i=0;i<6500;i++){
       let x=rng()*N,y=rng()*N,a=rng()*PI,k=(rng()-.5)*1.4;
       for(let j=0;j<3+rng()*9;j++){
@@ -146,9 +171,25 @@ const Paper = (() => {
   }
   const palettes=[
     {paper:'#f5f1e8',ink:'#171919',coal:'#383630',warm:'#706858',stone:'#978f7e',mist:'#cec5b4',snow:'#fffef8',blue:'#273e54',slate:'#526f85',ice:'#a0b6bd',buff:'#cCA876',gold:'#b47844',rust:'#964125',red:'#b63419',
-      moss:'#697141',jade:'#387465',sage:'#9ba986',blossom:'#ba5365',petal:'#e9b0ac',bark:'#654d40',amber:'#c88a37',teal:'#326572'},
+      moss:'#697141',jade:'#387465',sage:'#9ba986',blossom:'#ba5365',petal:'#e9b0ac',bark:'#654d40',amber:'#c88a37',teal:'#326572',
+      periwinkle:'#889bb4',haze:'#c4cbd7',chalk:'#eeeae7',mauve:'#b1939c',coral:'#d59d8a',
+      soot:'#0b0c0c',flint:'#38424e',shale:'#646e75',pewter:'#909598',silver:'#b6bbba',smoke:'#89867f',
+      wheat:'#ebd8c1',cinnamon:'#cb9873',umber:'#ad7353',pearl:'#e2dcd5',frost:'#e8e7e4',
+      rice:'#fffcf3',flax:'#e0c7ac',clay:'#bf855e',chestnut:'#955837',sepia:'#624335',ash:'#968e82',dove:'#bbb8b3',
+      willow:'#beb983',olive:'#767343',cedar:'#464937',lake:'#64969d',cloud:'#cad9dc',indigo:'#405474',iris:'#7875a6',violet:'#4e5083',amethyst:'#685080',orchid:'#9e85b1',wisteria:'#e0d7e7',
+      lilac:'#b4a2c8',peach:'#e9b8a7',carmine:'#bc3431',poppy:'#de5840',pollen:'#efb448',
+      river:'#39798e',azure:'#66a7be',glacier:'#b7dbe5',apricot:'#e5aa75',sienna:'#b06439',
+      celadon:'#bbc5a4',mint:'#d9dfc5',lichen:'#939b72',vellum:'#f3e6c0',wine:'#70464a',straw:'#dfc58f',cream:'#f9e4aa'},
     {paper:'#141824',ink:'#f1f6fb',coal:'#cedfe9',warm:'#b3c9d8',stone:'#8daabe',mist:'#63829e',snow:'#243146',blue:'#d6edff',slate:'#9bbfdd',ice:'#607d9c',buff:'#c4bfa7',gold:'#e8ba85',rust:'#f09e73',red:'#ff7958',
-      moss:'#adc074',jade:'#79c9ae',sage:'#b6ceb6',blossom:'#f28eaa',petal:'#ffd3db',bark:'#c5a48e',amber:'#ffd08a',teal:'#80c6ce'}
+      moss:'#adc074',jade:'#79c9ae',sage:'#b6ceb6',blossom:'#f28eaa',petal:'#ffd3db',bark:'#c5a48e',amber:'#ffd08a',teal:'#80c6ce',
+      periwinkle:'#a5c4fc',haze:'#8ba4d2',chalk:'#65678c',mauve:'#cf99c7',coral:'#f0baa5',
+      soot:'#fafbff',flint:'#d4e6f7',shale:'#aec6da',pewter:'#8baac4',silver:'#758da8',smoke:'#acc0d1',
+      wheat:'#877c76',cinnamon:'#e1ae89',umber:'#ebb387',pearl:'#53667a',frost:'#475975',
+      rice:'#354155',flax:'#a39282',clay:'#dcad83',chestnut:'#ebae7d',sepia:'#ebc39b',ash:'#b1b4b7',dove:'#75879b',
+      willow:'#bac283',olive:'#afb879',cedar:'#c0cfab',lake:'#7bc5d2',cloud:'#637c93',indigo:'#b6c8ee',iris:'#aaa9ee',violet:'#bcbbfd',amethyst:'#d1b3ed',orchid:'#c29ae5',wisteria:'#8176ad',
+      lilac:'#9a8fbe',peach:'#edac95',carmine:'#ff9091',poppy:'#fe856e',pollen:'#ffce6b',
+      river:'#85cbe1',azure:'#78bce5',glacier:'#87b8de',apricot:'#e7a765',sienna:'#e99c68',
+      celadon:'#88bea6',mint:'#a3cdb4',lichen:'#a7be83',vellum:'#cec4a2',wine:'#e2a4ab',straw:'#d8b97e',cream:'#f6d590'}
   ];
   const toothCache=new Map();
   // Seamless normalized cotton tooth in [0..255] centered at 128 (~[-1, 1] over ±2σ).
@@ -194,6 +235,19 @@ const Paper = (() => {
   function curve(pts,t){
     const s=1-t;
     return [0,1].map(i=>s*s*s*pts[i]+3*s*s*t*pts[i+2]+3*s*t*t*pts[i+4]+t*t*t*pts[i+6]);
+  }
+  // Store colour stops in rest space. Build a fresh gradient for the canvas
+  // receiving each mark, including the scratch canvases used during replay.
+  function pigment(ctx,palette,paint){
+    if(!paint?.stops)return palette[paint]||paint;
+    const gradient=paint.axis.length===4
+      ?ctx.createLinearGradient(...paint.axis)
+      :ctx.createRadialGradient(...paint.axis);
+    for(const [at,name,alpha] of paint.stops){
+      const rgb=palette[name]||name;
+      gradient.addColorStop(at,alpha===1?rgb:rgb+Math.round(clamp01(alpha)*255).toString(16).padStart(2,'0'));
+    }
+    return gradient;
   }
   class Brush{
     constructor(settings,seed,extra){
@@ -275,7 +329,7 @@ const Paper = (() => {
       const c=this.c,w=this.opts.wet;
       const effOpacity=pr>=1?opacity:opacity*smoothstep(pr);
       const effPool=pr>=1?pool:pool*clamp01((pr-.2)/.8);
-      c.save();c.fillStyle=c.strokeStyle=this.p[color]||color;
+      c.save();c.fillStyle=c.strokeStyle=pigment(c,this.p,color);
       const strength=effPool*w;
       for(let i=0;i<3;i++){
         const ox=(this.r()-.5)*3.4*strength,oy=(this.r()-.5)*3.4*strength;
@@ -381,7 +435,7 @@ const Paper = (() => {
       const pr=clamp01(progress);
       if(pr<=0.001)return;
       const f=pr*n,last=Math.min(n,floor(f)),frac=f-last;
-      c.save();c.fillStyle=c.strokeStyle=this.p[color]||color;
+      c.save();c.fillStyle=c.strokeStyle=pigment(c,this.p,color);
       c.globalAlpha=opacity;c.beginPath();
       if(pr>=1){
         for(const q of l)c.lineTo(...q);

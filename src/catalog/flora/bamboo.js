@@ -1,103 +1,122 @@
 import { LivingInk } from '../../core/registry.js';
-import { bloom } from '../marks.js';
-import { dew, lance, point } from './botanical.js';
+import { flow, lines, stain } from '../watercolor.js';
+import { axis, lance } from './botanical.js';
 
+// Leave bare paper through the joints. Each segment has an ink-loaded
+// underside and a separate vanishing line left by the edge of a dry brush.
 const stems=[
-  [[218,466],[213,365],[204,262],[192,169],[178,92],[167,46]],
-  [[168,447],[195,357],[227,269],[263,192],[297,125],[325,78]],
-  [[291,456],[301,372],[319,286],[341,210],[367,148]]
+  [[162,479],[180,334],[204,190],[217,110],[235,17]],
+  [[202,480],[209,430],[228,331],[251,259],[281,206]]
 ];
 const clusters=[
-  {stem:1,root:stems[1][5],tip:[443,117]},
-  {stem:2,root:stems[2][2],tip:[457,316]},
-  {stem:0,root:stems[0][3],tip:[41,205]},
-  {stem:0,root:stems[0][2],tip:[90,348]}
+  {stem:0,root:[217,110],tip:[403,91]},
+  {stem:0,root:[217,110],tip:[138,124]},
+  {stem:0,root:[204,190],tip:[96,251]},
+  {stem:1,root:[228,331],tip:[350,376]},
+  {stem:1,root:[251,259],tip:[358,149]}
 ];
 
-function culm(b,index,r,color,alpha){
-  const line=stems[index];
+function culm(b,id,radii){
+  const line=stems[id],tone=id?'cedar':'coal',a=id?.59:.69;
   for(let i=1;i<line.length;i++){
-    const [x,y]=line[i-1],[u,v]=line[i],w=r*(1-.085*i);
-    const p=(t,h)=>[x+(u-x)*t+w*h,y+(v-y)*t+w*h*(u-x)/(y-v)];
-    const path='M'+p(0,-1)+' C'+[...p(.15,-.78),...p(.8,-.86),...p(1,-.96)]+
-      ' Q'+[...p(1.035,0),...p(1,.96)]+' C'+[...p(.78,.71),...p(.24,.79),...p(0,1)]+
-      ' Q'+[...p(-.024,0),...p(0,-1)]+'Z';
-    b.group('Lift the brush between nodes',.43,()=>{
-      b.wash(path,color,alpha,1.14);
+    const r=radii[i-1],q=axis(line[i-1],line[i]);
+    const p=(t,h=0)=>q(t,h*r);
+    const first=i===1,last=i===line.length-1;
+    const s=first?0:.016,t=last?1:.982;
+    const path='M'+p(s,-1)+' C'+[...p(.24,-.97),...p(.84,-.72),...p(t,-1.05)]+
+      ' Q'+[...p(t-.025,-.18),...p(t,1)]+' C'+[...p(.71,.8),...p(.27,.89),...p(s,1)]+
+      ' Q'+[...p(s+.026,.35),...p(s,-1)]+'Z';
+    const streak=(h,s,t,d=0)=>[...p(s,h),...p(.23,h*.93),...p(.78,h*.83+d),...p(t,h+d)];
+    b.group('Drag a hollow cane between joints',.47,()=>{
+      b.wash(path,flow(...p(0),...p(1),[tone,first?0:.91],['warm',first?.34:.63,.27],
+        ['warm',.68,.64],[tone,last?.26:1]),a,.63);
       b.clip(path,()=>{
-        b.stroke([...p(-.03,.65),...p(.29,.47),...p(.73,.56),...p(1.06,.7)],w*1.23,'ink',alpha*.78,.91);
-        bloom(b,u,v,w*1.3,w*1.9,.2,'ink',alpha*.71);
-        b.lobe(...p(.2,-.39),w*.87,w*1.72,.24,'moss',.45,.28);
-        // Leave slivers of pale wax on the sunward face of the cane.
-        for(let j=0;j<8;j++){
-          const h=-.84+b.r()*1.65,t=b.r()*.39;
-          b.stroke([...p(t,h),...p(.45,h+.04),...p(.66,h-.03),...p(.75+b.r()*.24,h)],
-            .69+b.r()*1.51,h<-.23?'sage':'coal',alpha*(.26+.48*b.r()),.88);
-        }
-        b.stroke([...p(.02,-.46),...p(.3,-.53),...p(.6,-.4),...p(.98,-.61)],w*.31,'snow',.41,.81);
+        b.stroke(streak(-.65,0,1,.21),r*.97,tone,.2,.66);
+        b.stroke(streak(.16,.05,1,-.07),r*.89,'mist',.45,.69);
+        stain(b,...p(.68,-.49),r*2.43,r,-1.42,[tone,'stone','moss'],.33,14);
+        if(!last)stain(b,...p(.92),r*2.35,r,-1.37,['ink','cedar'],.42,9);
+        if(!first)stain(b,...p(.07),r*1.73,r*.87,-1.47,['ink','coal'],.49,11);
       });
-    });
-    b.group('Ring the joint and loosen the sheath',.27,()=>{
-      const arc=(t,depth)=>[...p(t,-1.21),...p(t-depth,-.5),...p(t-depth,.88),...p(t,1.21)];
-      b.stroke(arc(.962,.047),w*.54,'sage',alpha,.32);
-      b.stroke(arc(.993,.053),w*.48,'ink',alpha+.09,.65);
-      b.stroke(arc(1,-.03),1.7,'coal',alpha);
-      const s=i%2?1:-1;
-      b.stroke([...p(.97,s),u,v,...p(1.05,s),...p(1.13,s*1.81)],2.9,'ink',alpha,.81);
-      if(i!==line.length-1&&(i+index)%2===0){
-        const sheath='M'+p(1,-s)+' Q'+[...p(1.11,-s*1.15),...p(1.43,-s*2.29)]+
-          ' Q'+[...p(1.08,-s*.31),...p(.99,.41*s)]+'Z';
-        b.wash(sheath,index===0?'buff':'moss',alpha*.8,.9);
-        b.stroke([...p(.98,-s),...p(1.09,-s*.79),...p(1.19,-s*1.34),...p(1.43,-s*2.29)],2,'warm',.87);
+      // Split hairs at the terminal ends, thinning almost to paper.
+      for(let k=0;k<16;k++){
+        const h=2*b.r()-1,offset=(b.r()-.5)*.17;
+        const x=first?-.11+b.r()*.49:.02+.16*b.r(),y=last?.81+.29*b.r():.84+.14*b.r();
+        b.stroke(streak(h,x,y,offset),(.04+.21*b.r())*r,k%4===1?'mist':tone,
+          k<4?.26:.07+.16*b.r(),.89);
       }
     });
+    if(last)continue;
+    b.group('Break the ink at the node',.23,()=>{
+      const s=i%2?1:-1;
+      const arc=(depth,h)=>[...p(.991,-1.25),...p(.991+depth,-.65),...p(1+h,.17),...p(.995,1.21)];
+      b.stroke(arc(.021,.015),r*.34,'paper',.92);
+      b.stroke(arc(-.055,-.024),r*.34,tone,.95,.63);
+      b.stroke(arc(.062,.032),r*.47,'ink',.89,.51);
+      b.lobe(...p(.965,s),r*.19,r*.34,.18,'ink',.86,.43);
+      b.lobe(...p(1.024,-s*.96),r*.33,r*.24,.6,'coal',.84);
+      b.stroke([...p(.972,-s),...p(1.01,-1.28*s),...p(1.024,-s),...p(1.086,-1.31*s)],r*.24,'ink',.87);
+      b.stroke([...p(1.015,s),...p(1.05,1.44*s),...p(1.085,1.3*s),...p(1.124,1.52*s)],r*.17,'coal',.81);
+    });
   }
 }
 
-function spray(b,i,dir,scale,lift){
-  const [x,y]=clusters[i].root;
-  const p=(a,h)=>[x+dir*a*scale,y+(h+lift*a)*scale];
-  const branch=[x,y,...p(31,-22),...p(56,-24),...p(103,-12)];
-  const fork=[...point(branch,.28),...p(43,-23),...p(44,-40),...p(68,-48)];
-  const low=[...point(branch,.49),...p(64,-11),...p(61,10),...p(87,21)];
-  b.stem(branch,5,'ink',.92);
-  b.tendril(fork,3.1,'coal',.94);
-  b.tendril(low,2.43,'bark',.89);
-  // Change the balance of the three sprays where they cross other culms.
-  const blades=[
-    [fork,.33,32,-79,11,'moss'],[fork,.64,84,-68,14,'jade'],[fork,1,128,-52,9,'coal'],
-    [branch,.26,6,38,9,'moss'],[branch,.39,42,62,15,'jade'],[branch,.57,74,41,10,'ink'],
-    [branch,.71,124,8,14,'jade'],[branch,.96,145,-17,10,'coal'],
-    [low,.56,99,64,15,'moss'],[low,1,142,49,11,'ink']
-  ];
-  if(i===0)blades.splice(3,2,[branch,.35,34,79,13,'jade']);
-  if(i===1)blades.splice(0,3,[fork,.36,58,-96,11,'jade'],[fork,1,129,-82,15,'moss']);
-  if(i===3)blades.splice(4,3,[branch,.51,49,68,16,'jade'],[branch,.64,121,18,9,'ink']);
-  for(const [curve,t,u,v,w,col] of blades){
-    const base=point(curve,t),tip=p(u,v),bend=dir*(b.r()*16-17)*scale;
-    b.dot(...base,2.35,1.6,'ink',.82);
-    lance(b,base,tip,w*scale,bend,col,.61+.33*b.r());
+function fan(b,shoots,leaves){
+  lines(b,shoots);
+  for(const [x,y,u,v,w,h,a,c='cedar'] of leaves){
+    b.lobe(x,y,w*.19,w*.1,Math.atan2(v-y,u-x),c,.76*a,.46);
+    lance(b,[x,y],[u,v],w*1.16,h,c,.81*a,'coal');
   }
-  b.group('Split the last stroke',.26,()=>{
-    for(const [curve,a,h] of [[fork,88,-54],[branch,128,-31],[low,110,28]]){
-      const root=curve.slice(-2);
-      b.stroke([...root,...root,...p(a-10,h+3),...p(a,h)],2.15,'coal',.91,.97);
-    }
-  });
-  if(i===2)dew(b,p(42,60),3.8);
 }
-
 LivingInk.registerSubject({
   id:'bamboo',name:'Ink Bamboo',kind:'flora',archetype:'cantileverSway',group:'Sway Stems',
-  summary:'Waxed green culms, peeling sheaths and sprays of ink-tipped leaves',
-  spec:{center:[247,249],stems,clusters,flexibility:.24,anchors:{
-    perch:[192,169,'stem0'],perch0:[178,92,'stem0'],perch1:[297,125,'stem1'],perch2:[341,210,'stem2']
+  summary:'A dry brush breaks over two jointed canes and opens into broad fans of ink',
+  spec:{center:[245,248],stems,clusters,flexibility:.21,anchors:{
+    perch:[204,190,'stem0'],perch0:[217,110,'stem0'],perch1:[228,331,'stem1'],perch2:[281,206,'stem1']
   }},
-  labels:{stem1:'Distant moss cane',stem2:'Jade in the mist',stem0:'Ink at the joints',
-    cluster0:'High leaves catching light',cluster1:'Eastward flicks',cluster2:'The broad fan',cluster3:'Low leaves in shadow'},
+  labels:{stem1:'The young cane',stem0:'Ink at the joints',cluster0:'Overhead leaves',
+    cluster1:'Leaves behind the cane',cluster2:'Fan to the west',cluster3:'Three strokes to the east',cluster4:'The new shoot'},
   layers:{
-    stem1:b=>culm(b,1,7,'moss',.48),stem2:b=>culm(b,2,9,'jade',.62),stem0:b=>culm(b,0,13,'jade',.87),
-    cluster0:b=>spray(b,0,1,.88,.61),cluster1:b=>spray(b,1,1,.96,.28),
-    cluster2:b=>spray(b,2,-1,1.06,.28),cluster3:b=>spray(b,3,-1,.87,.6)
+    stem1:b=>culm(b,1,[7.2,5.8,3.2,1.6]),
+    cluster4:b=>fan(b,[
+      [2.8,'coal',.71,251,259,263,229,280,232,286,189],
+      [2,'coal',.72,282,219,295,201,297,185,297,179]
+    ],[
+      [284,192,225,224,11,11,.8],[285,193,255,233,6.4,4,.59],
+      [282,218,358,149,8,-11,.62,'warm'],[282,218,357,184,13,-9,.79],
+      [282,218,316,226,7,-2,.48,'warm'],[282,218,281,248,4,5,.57,'olive']
+    ]),
+    cluster1:b=>fan(b,[
+      [2.9,'coal',.95,217,110,212,94,199,59,201,66],
+      [1.9,'coal',.87,200,66,193,70,194,64,187,65]
+    ],[
+      [193,65,114,84,11,8,.86],[200,67,138,124,15,9,.81],[200,68,180,119,7,-6,.55,'warm']
+    ]),
+    stem0:b=>culm(b,0,[12.6,11.8,10.7,9.6]),
+    cluster0:b=>fan(b,[
+      [2.2,'coal',.94,221,102,219,69,247,42,264,34],
+      [2,'coal',.93,262,34,263,31,276,33,291,36],
+      [1.1,'warm',.61,275,35,281,25,293,21,306,15]
+    ],[
+      [262,34,251,104,13,8,.75],[265,35,312,145,19,-10,.83],
+      [279,32,403,91,14,-16,.92],[269,34,305,55,6,-3,.51,'warm']
+    ]),
+    cluster2:b=>fan(b,[
+      [2.4,'coal',.88,204,189,187,161,155,136,148,142],
+      [1.85,'ink',.76,151,142,146,139,145,147,138,146],
+      [1.64,'coal',.73,158,144,157,145,153,147,139,152]
+    ],[
+      [160,146,196,174,8,-5,.49,'moss'],[148,143,79,201,10,5,.42,'warm'],
+      [141,145,31,188,14,15,.91],[149,146,96,251,18,8,.85],[151,146,177,225,11,-3,.8]
+    ]),
+    cluster3:b=>fan(b,[
+      [4.2,'cedar',.88,228,331,238,305,276,261,304,256],
+      [2.3,'coal',.88,263,288,291,263,304,252,314,249],
+      [2.1,'coal',.9,303,251,330,243,341,254,365,249],
+      [1.8,'ink',.75,310,252,336,255,341,256,349,259]
+    ],[
+      [302,249,282,299,9,6,.56,'moss'],[307,250,338,326,12,-5,.85],
+      [320,252,350,274,7,-5,.47,'warm'],[351,255,460,323,13,-14,.84],
+      [360,249,453,245,12,-10,.87],[350,258,417,355,16,-8,.81],[349,259,350,376,18,4,.92]
+    ])
   }
 });

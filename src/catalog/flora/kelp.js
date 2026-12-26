@@ -1,106 +1,127 @@
 import { LivingInk } from '../../core/registry.js';
-import { bloom } from '../marks.js';
-import { axis, point, stations } from './botanical.js';
+import { spline } from '../../core/math.js';
+import { ribbon } from '../ribbons.js';
+import { flow, pool, stain } from '../watercolor.js';
+import { axis, frame, stalk } from './botanical.js';
 
-const stipes=[
-  [231,429,86,339,207,198,101,119],
-  [232,431,328,328,158,218,276,96],
-  [242,428,334,364,314,245,416,195],
-  [228,431,109,376,111,332,47,293]
+const hold=[171,423];
+// The float straddles the end of a narrow stipe and the start of the blade.
+// Each lamina is a continuation of the same joint chain. Give the folded
+// edges enough stations to pass an undulation through the entire length.
+const bases=[
+  [hold,[134,369],[113,307],[119,243],[145,201]],
+  [hold,[146,366],[130,310],[142,260],[181,213]],
+  [hold,[163,391],[158,353],[168,318]],
+  [hold,[132,381],[95,316]],
+  [[145,201],[169,192],[193,196]]
 ];
-const stems=stipes.map(c=>stations(c));
-const clusters=[
-  {stem:0,root:[101,119],tip:[125,42]},
-  {stem:1,root:[276,96],tip:[374,48]},
-  {stem:2,root:[416,195],tip:[386,93]}
+const margins=[
+  [[155,137],[181,104],[216,85],[257,52],[297,30],[346,22]],
+  [[227,146],[284,116],[324,113],[375,109],[410,81],[421,32]],
+  [[200,282],[252,249],[292,258],[337,281],[375,285],[418,265],[457,241]],
+  [[75,284],[93,229],[123,176],[156,141]],
+  [[225,205],[275,227],[324,242],[373,213],[406,165],[428,151]]
 ];
-// The undulation travels farther along one edge than the other.
-// Layer pigment in the hollows to suggest the blade turning over.
-function ribbon(b,root,tip,w,bow,color,phase){
-  const p=axis(root,tip);
-  const q=(t,h=0)=>{
-    const roll=Math.sin(phase+t*14),k=Math.sin(Math.PI*t)**.73;
-    return p(t,k*(bow+roll*w*.26+h*w*(.83+.27*Math.cos(t*13+phase))));
-  };
-  let path='M'+root;
-  for(let i=1;i<=14;i++)path+=' Q'+[...q((i-.5)/14,-.55),...q(i/14,-.47)];
-  for(let i=13;i>=0;i--)path+=' Q'+[...q((i+.5)/14,.62),...q(i/14,.51)];
-  path+='Z';
-  b.group('Ripple the translucent margin',.34,()=>{
-    b.wash(path,color,.79,1.14);
-    b.clip(path,()=>{
-      for(const start of [0,.33,.66]){
-        const c=h=>[...q(start,h),...q(start+.11,h),...q(start+.22,h),...q(start+.34,h)];
-        b.stroke(c(-.3),w*.47,'coal',.54,.83);
-        b.stroke(c(.22),w*.29,'sage',.63,.78);
-        b.stroke(c(0),1.44,'buff',.76);
-      }
-      for(let j=0;j<7;j++)b.dot(...q(.24+b.r()*.47,b.r()-.5),1.8,1,'amber',.66);
+const joints=[14,13,8,8,4];
+const stems=bases.map((line,i)=>{
+  const axis=spline(line,joints[i]);
+  return axis.concat(spline([axis.at(-1),...margins[i]],38).slice(1));
+});
+
+function float(b,x,y,u,v,w){
+  const p=axis([x,y],[u,v]);
+  const a=Math.atan2(v-y,u-x);
+  const d='M'+p(-.08)+' C'+[...p(.11,-1.26*w),...p(.78,-1.41*w),...p(1.07)]+
+    ' C'+[...p(.92,w*1.18),...p(.23,w*1.29),...p(-.08)]+'Z';
+  b.group('Light an amber float',.31,()=>{
+    b.wash(d,pool(...p(.57,-w*.42),w*1.54,'cream','amber','bark'),.95,.71);
+    b.clip(d,()=>{
+      b.stroke([...p(0),...p(.29,w*.82),...p(.7,w*.74),...p(1)],w*.48,'olive',.61,.32);
+      b.stroke([...p(.29,-w*.33),...p(.42,-w*.53),...p(.57,-w*.51),...p(.81,-w*.24)],
+        w*.48,'cream',.93,.37);
+      b.dot(...p(.68,-w*.28),w*.22,w*.13,b.opts.dark?'ink':'snow',.93,a);
     });
+    b.lobe(...p(-.04),w*.47,w*.29,a,'bark',.87,.22);
   });
 }
-function bladder(b,[x,y],angle,r){
-  b.group('Float a single blade',.17,()=>{
-    b.lobe(x,y,r,r*1.43,angle,'moss',.98,.07);
-    b.dot(x+1,y+1,r*.73,r*1.12,'gold',.76,angle);
-    b.dot(x-r*.25,y-r*.31,r*.22,r*.54,'buff',.96,angle);
-    b.dot(x-r*.36,y-r*.66,r*.11,r*.18,b.opts.dark?'ink':'snow',.93);
-  });
+
+function stipe(b,i){
+  const line=stems[i].slice(0,joints[i]+1);
+  stalk(b,line,3.79,3.3,'olive','bark',.92);
+  b.stroke([...line[0],...line[1],...line[2],...line[3]],3.91,'bark',.88,.68);
+  if(i===2)float(b,...line[2],...line[4],7.96);
+  if(i!==4)float(b,...line.at(-3),...line.at(-1),[10.7,12.4,9.7,9.57][i]);
 }
-function stipe(b,i,blades){
-  const c=stipes[i];
-  b.group('Thread the stipe',.34,()=>{
-    b.wash('M'+c.slice(0,2)+' C'+c.slice(2)+' L'+[c[6]+3,c[7]]+' C'+[c[4]+4,c[5],c[2]+9,c[3],c[0]+7,c[1]]+'Z','moss',.94);
-    b.stroke(c,4,'coal',.73,.78);
-    b.stroke(c,1.3,'sage',.83);
-  });
-  for(const [t,u,v,w,bow,color] of blades){
-    const root=point(c,t),p=axis(root,[u,v]);
-    b.stroke([...root,...p(.04,0),...p(.09,1),...p(.14)],3.4,'moss',.91);
-    ribbon(b,p(.12),[u,v],w,bow,color,t*7);
-    bladder(b,p(.105),Math.atan2(u-root[0],root[1]-v),i===3?4.2:5.8);
+function blade(b,index,w,phase,a){
+  const line=stems[index].slice(joints[index]);
+  function width(t,i,side){
+    const fold=.78+.28*Math.sin(12*t+phase)+.2*Math.sin(22*t+.5*phase+side);
+    const wave=.92+.077*Math.cos(4.37*i+side)+.035*Math.sin(2.1*i);
+    return w*wave*fold*(.09+Math.pow(Math.sin(t*Math.PI),.71))*(1-t**10);
+  }
+  const strip=ribbon(line,width);
+  const {shape,at}=strip,start=line[0],end=line.at(-1);
+  const d=shape();
+  b.group('Draw out a long blade of kelp',.52,()=>{
+    b.wash(d,flow(...start,...end,'olive',['olive',.83,.37],['willow',.81,.68],'straw'),a,.68);
+    b.clip(d,()=>{
+      const fold=t=>.71*Math.sin(t*8.2+.64*phase)-.17;
+      b.wash(shape(-1,fold),flow(...start,...end,'cedar','olive','buff'),a*.6,.61);
+      b.wash(shape(t=>fold(t)*.38,t=>.74-.49*Math.sin(t*13-phase)),
+        flow(...start,...end,'willow','straw','buff'),a*.41,.51);
+      b.wash(shape(t=>.09*Math.sin(t*18),t=>.17+.11*Math.cos(t*21)),
+        flow(...start,...end,'cedar','olive','warm'),a*.43,.49);
+      for(let j=0;j<7;j++){
+        const i=3+5*j;
+        const [x,y]=at(i,b.r()-.5),[u,v]=line[i+1];
+        stain(b,x,y,w*.93,w*.6,Math.atan2(v-y,u-x),j%2?['olive','warm']:['lichen','buff','cedar'],a*.41,6);
+      }
+    });
+  },'bloom',t=>line[Math.round(t*(line.length-1))]);
+  b.group('Follow the ridges of the fold',.42,()=>{
+    b.clip(d,()=>{
+      for(let j=0;j<=30;j+=5){
+        const s=j%2?-.91:.91;
+        b.stroke([...at(j,s),...at(j+1,s),...at(j+4,s),...at(j+6,s)],1.89,'olive',a*.72,.42);
+        b.stroke([...at(j,0),...at(j+2,0),...at(j+4,.03),...at(j+6,-.03)],1.32,'cedar',a*.59,.43);
+        b.stroke([...at(j,-.07),...at(j+1,-.09),...at(j+4,-.05),...at(j+7,-.1)],2.3,'straw',a*.54,.48);
+      }
+    });
+  },'stagger',t=>line[Math.round(t*(line.length-1))]);
+}
+
+function holdfast(b){
+  b.lobe(...hold,14,10,.56,'bark',.79,.41);
+  b.lobe(166,418,11,6.6,.71,'cedar',.87,.49);
+  // Haptera branch outward and recurve as they meet the rock.
+  for(let i=0;i<11;i++){
+    const a=(i-5)*.267,f=frame(171,422,a,.93+.54*b.r(),.72+.48*b.r());
+    b.group('Branch one finger of the holdfast',.2,()=>{
+      const paint=flow(...hold,...f.at(0,47),'coal','warm','buff');
+      const line=spline([[0,-3],[2,9],[-3,18],[3,32],[-2,40],[1,49]].map(([x,y])=>
+        f.at(x+b.r()*7-3.5,y)),13);
+      b.wash(ribbon(line,t=>(1-t)*3.7+.23).shape(),paint,.79,.69);
+      for(let j=3;j<10;j+=3){
+        const [x,y]=line[j],d=i%2?-1:1;
+        b.lobe(x,y,2.7,1.98,a,'warm',.69,.53);
+        b.stroke([x,y,...f.at(12*d,j*4),...f.at(8*d,j*4+9),...f.at(18*d,j*4+12)],
+          2.53,paint,.81,.53);
+      }
+    });
   }
 }
-function crown(b,i,w,color){
-  const {root,tip}=clusters[i];
-  ribbon(b,root,tip,w,i===1?-14:11,color,1);
-  bladder(b,root,.22,6);
-}
-function holdfast(b){
-  const rock='M136 449 Q148 417 198 416 L244 401 Q305 396 347 448 Q256 470 134 453Z';
-  b.wash(rock,'slate',.87,1.09);
-  b.clip(rock,()=>{
-    bloom(b,176,445,58,25,.1,'coal',.89);
-    bloom(b,287,414,47,28,.32,'ice',.89);
-    b.stroke([132,452,212,439,214,469,354,444],21,'blue',.91,.93);
-  });
-  b.group('Clasp the stone with branching haptera',.48,()=>{
-    for(let i=0;i<15;i++){
-      const x=142+12*i,y=438+b.r()*14;
-      b.stroke([231,419,225,437,x,425,x,y],3.8+b.r()*5,i%2?'bark':'moss',.96,.82);
-      b.stroke([234,422,231,434,x+10,429,x+24,y-2],2.6,'gold',.79,.62);
-    }
-    for(let j=0;j<29;j++)b.dot(178+b.r()*138,427+21*b.r(),2.1,1.2,j%3?'teal':'buff',.75);
-  });
-}
+
 LivingInk.registerSubject({
   id:'kelp',name:'Giant Kelp',kind:'flora',archetype:'cantileverSway',group:'Water Flora',
-  summary:'Folded ribbons held aloft by golden gas bladders above a rocky holdfast',
-  spec:{center:[251,255],stems,clusters,flexibility:.57,anchors:{
-    perch:[231,420,'stem0'],perch0:[101,119,'cluster0'],perch1:[416,195,'cluster2']
+  summary:'Golden floats and long olive blades turning in one current above a branching holdfast',
+  spec:{center:[249,254],stems,parents:{4:0},submerged:true,flexibility:.36,anchors:{
+    perch:[...hold,'stem0'],perch0:[346,22,'stem0'],perch1:[457,241,'stem2']
   }},
-  labels:{stem0:'Western stipe',stem1:'Tall stipe and holdfast',stem2:'Blades in the current',
-    stem3:'New shoot',cluster0:'Jade tip',cluster1:'Reaching the surface',cluster2:'A rippled margin'},
-  layers:{
-    stem0:b=>stipe(b,0,[[.32,54,213,33,-27,'jade'],[.54,201,111,29,8,'moss'],[.77,44,107,27,-11,'teal']]),
-    stem2:b=>stipe(b,2,[[.19,448,333,34,9,'teal'],[.44,312,206,23,-10,'jade'],
-      [.62,462,222,29,-8,'moss'],[.81,325,149,28,14,'jade']]),
-    stem3:b=>stipe(b,3,[[.35,45,393,22,16,'moss'],[.61,101,271,20,8,'teal']]),
-    stem1(b){
-      stipe(b,1,[[.24,144,239,35,-14,'moss'],[.38,338,164,38,34,'jade'],[.62,175,90,29,-24,'teal'],
-        [.73,359,99,41,17,'moss'],[.88,217,43,29,9,'jade']]);
-      holdfast(b);
-    },
-    cluster0:b=>crown(b,0,29,'jade'),cluster1:b=>crown(b,1,36,'teal'),cluster2:b=>crown(b,2,31,'moss')
-  }
+  labels:{stem0:'High blade',stem1:'Rising on an amber float',stem2:'Low rippling fold',
+    stem3:'Narrow west blade',stem4:'Distant translucent blade'},
+  layers:{stem3(b){stipe(b,3);blade(b,3,17,.8,.65)},
+    stem4(b){stipe(b,4);blade(b,4,27,2.2,.61)},
+    stem2(b){stipe(b,2);blade(b,2,24,2.59,.81)},
+    stem0(b){stipe(b,0);blade(b,0,31.5,.12,.78);holdfast(b)},
+    stem1(b){stipe(b,1);blade(b,1,33,.81,.81)}}
 });

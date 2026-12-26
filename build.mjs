@@ -1,3 +1,4 @@
+import { portable } from './portable.mjs';
 import { fingerprint } from './sources.mjs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { rollup } from 'rollup';
@@ -6,9 +7,10 @@ import vm from 'node:vm';
 
 const at=name=>new URL(name,import.meta.url);
 const read=name=>readFile(at(name),'utf8');
-const modules=[];
+const modules=[],players=[fileURLToPath(at('src/core/player.js'))];
 for(const dir of ['rigs','catalog/fauna','catalog/flora']){
   for(const file of (await readdir(at('src/'+dir))).filter(f=>f.endsWith('.js')).sort()){
+    players.push(fileURLToPath(at('src/'+dir+'/'+file)));
     modules.push('import '+JSON.stringify('./'+dir+'/'+file)+';');
   }
 }
@@ -40,14 +42,26 @@ for(const [id,file] of Object.entries(images)){
 const js=`(function(){
 "use strict";
 const ASSETS=${JSON.stringify(assets)};
+const PLAYER_CHUNKS=${JSON.stringify(await portable(players))};
+function createLibrary(){
 ${classic}
+return InkLibrary;
+}
+const InkLibrary=createLibrary();
 const {Paper,Rig,Creatures,MeshRig,LivingInk,Field,Habitats,Atmosphere}=InkLibrary;
 ${await read('src/legacy-critters.js')}
+${await read('src/export.js')}
+${await read('src/painter.js')}
+${await read('src/gallery.js')}
 ${await read('src/app.js')}
 })();`;
 new vm.Script(js,{filename:'demo.html'});
 const css=await read('src/styles.css');
-const doc=(await read('src/studio.html')).replace('/*STYLE*/',()=>css).replace('/*SCRIPT*/',()=>js);
+const doc=(await read('src/studio.html'))
+  .replace('<!--WEB_HEAD-->\n','')
+  .replace('<!--WEB_NOSCRIPT-->\n','')
+  .replace('/*STYLE*/',()=>css)
+  .replace('/*SCRIPT*/',()=>js);
 if(/\b(?:src|href)\s*=\s*["'](?!data:)|\burl\s*\(|\bfetch\s*\(|type=["']module|<\/script>.*<script/is.test(doc))throw Error('Unexpected external asset or script');
 if(Buffer.byteLength(doc)>=5*1024*1024)throw Error('Demo exceeds size limit');
 await mkdir(at('dist'),{recursive:true});

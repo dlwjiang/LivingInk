@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f1e8">
 <title>Living Ink Studio</title>
+<!--WEB_HEAD-->
 <style>/*STYLE*/</style>
 </head>
-<body>
+<body class="in-gallery">
 <canvas id="paper" aria-hidden="true"></canvas>
 <header>
   <div class="brand">
@@ -17,19 +19,47 @@
     </svg>
     <h1>Living Ink Studio</h1>
   </div>
+  <nav id="galleryNav" aria-label="Studio sections">
+    <button aria-pressed="true" id="galleryTop"><i data-icon="grid"></i>Gallery</button>
+    <button id="studioLink"><i data-icon="brush"></i>Studio</button>
+    <button id="habitatLink"><i data-icon="habitat"></i>Habitats</button>
+  </nav>
   <nav id="views" aria-label="View mode">
     <button data-view="compare" aria-pressed="false"><i data-icon="compare"></i>Compare</button>
     <button data-view="code" aria-pressed="true" aria-label="Procedural stage"><i data-icon="brush"></i>Procedural</button>
-    <button data-view="mesh" aria-label="Mesh-rigged stage"><i data-icon="mesh"></i>Mesh rig</button>
+    <button data-view="mesh" aria-label="Rigged original painting"><i data-icon="mesh"></i>Scan rig</button>
     <button data-view="habitat" aria-label="Interactive habitat scenes"><i data-icon="habitat"></i>Habitat</button>
     <button data-view="legacy" aria-label="Original Yubai critters"><i data-icon="ink"></i>Yubai</button>
   </nav>
   <div class="tools">
+    <button id="auditLink" aria-label="Fidelity review" hidden><span>Fidelity</span> Review ↗</button>
     <button id="dropPearl" title="Drop a pearl to test leap / swoop (P)"><i data-icon="pearl"></i><span>Drop pearl</span></button>
     <button id="theme" title="Switch to Aizome Nocturne" aria-pressed="false"><i data-icon="sun"></i><span>Dawn Paper</span><i data-icon="swap"></i></button>
+    <button id="galleryMotion" title="Play or pause the gallery (Space)"><i data-icon="pause"></i><span>Pause</span></button>
     <button id="play" title="Play or pause (Space)"><i data-icon="pause"></i><span>Pause</span></button>
   </div>
 </header>
+<section id="gallery" aria-labelledby="galleryTitle">
+  <div class="galleryHeading">
+    <h2 id="galleryTitle">Menagerie</h2>
+    <div id="galleryKinds" role="group" aria-label="Subject type">
+      <button data-kind="all" aria-pressed="true">All <span></span></button>
+      <button data-kind="fauna" aria-pressed="false">Fauna <span></span></button>
+      <button data-kind="flora" aria-pressed="false">Flora <span></span></button>
+    </div>
+    <div class="galleryTools">
+      <div id="galleryInk" role="group" aria-label="Ink palette">
+        <button data-ink="sumi" aria-pressed="true">Sumi ink</button>
+        <button data-ink="color" aria-pressed="false">Color</button>
+      </div>
+      <button id="showRigs" aria-pressed="false"><i data-icon="bones"></i><span>Show rigs</span></button>
+      <label class="search"><i data-icon="search"></i><input type="search" id="find" aria-label="Find a subject or rig" placeholder="Search subjects or rigs"></label>
+    </div>
+  </div>
+  <div id="plates"></div>
+  <div id="empty" role="status" hidden>No matching subjects. <button id="clearSearch">Clear filters</button></div>
+  <p class="galleryFoot" id="galleryStats"></p>
+</section>
 <main>
   <div class="menagerie-bar">
     <div id="catalogFilter" class="catalog-filter" role="group" aria-label="Menagerie category">
@@ -37,17 +67,18 @@
       <button data-kind="fauna" aria-pressed="false">Fauna <span></span></button>
       <button data-kind="flora" aria-pressed="false">Flora <span></span></button>
     </div>
-    <button id="browse" aria-haspopup="dialog"><i data-icon="grid"></i>Browse all</button>
+    <button id="browse"><i data-icon="grid"></i>Gallery</button>
     <div id="subjectMeta" class="subject-meta"></div>
   </div>
   <div id="species" role="group" aria-label="Living Ink catalog"></div>
+  <div id="workbench">
   <section id="studies" aria-label="Painting comparison" data-view="code">
     <div id="reference" class="panel">
       <div class="caption"><small>01</small><h2>Reference</h2><button aria-label="Inspect original paintings" data-open="reference"><i data-icon="zoom"></i></button></div>
       <div class="art"><canvas></canvas></div>
     </div>
     <div id="code" class="panel">
-      <div class="caption"><small>02</small><h2>Procedural</h2><button aria-label="Expand procedural study" data-open="code"><i data-icon="expand"></i></button></div>
+      <div class="caption"><small>02</small><h2 id="codeTitle">Procedural</h2><button id="useStudy" aria-haspopup="dialog" title="Copy or save this study"><i data-icon="copy"></i>Use</button><button aria-label="Expand procedural study" data-open="code"><i data-icon="expand"></i></button></div>
       <div class="art live"><canvas></canvas><canvas class="overlay"></canvas></div>
       <div id="strokeBar" class="stroke-bar" hidden>
         <button id="strokePlay" aria-label="Pause stroke drawing" title="Play or pause stroke drawing"><i data-icon="pause"></i></button>
@@ -88,6 +119,17 @@
     </div>
     <b></b><b></b><b></b><b></b>
   </section>
+  <aside id="construction" aria-label="Drawing and rig controls">
+    <div id="studyMode" role="group" aria-label="Inspect this painting">
+      <button data-study="live"><i data-icon="play"></i>Live</button>
+      <button data-study="rig"><i data-icon="bones"></i>Rig</button>
+      <button data-study="strokes"><i data-icon="brush"></i>Strokes</button>
+    </div>
+    <div class="orderHead"><h3>Painting order</h3><span id="totalSteps"></span></div>
+    <div id="layerSteps" role="group" aria-label="Jump to a completed layer"></div>
+    <p id="layerTip">Select a layer to see the painting up to that step.</p>
+  </aside>
+  </div>
   <div class="under">
     <div class="tip"><i data-icon="pointer"></i><span id="tip">Click a live study to dart</span></div>
     <div class="under-right">
@@ -162,20 +204,35 @@
     <div id="filmContent" class="film-content"></div>
   </section>
 </main>
-<dialog id="index" aria-labelledby="indexTitle">
-  <div class="dialoghead">
-    <h2 id="indexTitle">Menagerie</h2>
-    <input type="search" id="find" aria-label="Find a subject or rig" placeholder="Find a subject or rig" autofocus>
-    <button id="closeIndex" aria-label="Close menagerie"><i data-icon="close"></i></button>
-  </div>
-  <div id="plates"></div>
-  <p id="empty" role="status" hidden>No matches. Try a name, group or rig.</p>
-</dialog>
 <dialog id="archive" aria-labelledby="originalTitle">
   <div class="dialoghead"><h2 id="originalTitle"></h2><button id="close" aria-label="Close viewer"><i data-icon="close"></i></button></div>
   <img alt="" id="painting">
   <div class="dialogfoot"><button id="prev" aria-label="Previous painting"><i data-icon="back"></i></button><span id="count"></span><button id="next" aria-label="Next painting"><i data-icon="next"></i></button></div>
 </dialog>
+<dialog id="reuse" aria-labelledby="useTitle" aria-describedby="useHint">
+  <div class="dialoghead">
+    <div><p id="useLabel"></p><h2 id="useTitle"></h2></div>
+    <button id="closeReuse" aria-label="Close export options"><i data-icon="close"></i></button>
+  </div>
+  <div id="usePreview"><canvas width="360" height="360" aria-hidden="true"></canvas></div>
+  <div id="formats" role="group" aria-label="Export format">
+    <button data-format="html">Animated HTML</button>
+    <button data-format="png">PNG</button>
+    <button data-format="js">JavaScript</button>
+  </div>
+  <p id="useHint"></p>
+  <details id="sourceBox">
+    <summary>View code</summary>
+    <textarea id="useCode" aria-label="Code to copy" readonly spellcheck="false" wrap="off"></textarea>
+  </details>
+  <div class="useActions">
+    <button id="saveFile"><i data-icon="download"></i><span>Save HTML</span></button>
+    <button id="copyFile"><i data-icon="copy"></i><span>Copy HTML</span></button>
+  </div>
+  <p id="useStatus" role="status"></p>
+</dialog>
+<div id="copyNotice" role="status"></div>
+<!--WEB_NOSCRIPT-->
 <script>/*SCRIPT*/</script>
 </body>
 </html>

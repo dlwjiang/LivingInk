@@ -13,7 +13,24 @@ square with y down, and angles are radians unless marked otherwise.
 - `src/rigs/` registers factories. Each factory prepares one spec. The spec and
   bind results are shared across actors. Keep motion state on the actor.
 - `src/catalog/{fauna,flora}/` owns art and rest geometry. Shared drawing routines
-  live one directory higher. Each subject has its own file.
+  include `src/catalog/watercolor.js`, `ribbons.js`, `plumage.js`, `pelt.js` and
+  `flora/wood.js`. Each subject has its own registration file.
+- `src/core/player.js` implements `LivingInk.mount(canvas, id, options)`.
+  It prepares the layers once and poses them on a transparent canvas. Keep
+  animation time in seconds. Call `dispose()` when removing the canvas.
+- `src/painter.js` paints nearby gallery cards and habitat actors in up to two
+  local workers. Each job returns cropped RGBA buffers in layer order. Without
+  worker canvas support, the studio advances `LivingInk.paintLayers` a few
+  layers per task. `LivingInk.paint` still returns all layers synchronously.
+- `src/gallery.js` shares a `MeshRig.SceneRenderer` among visible portraits.
+  `drawOne` presents one actor. `suspend(actor, 12)` keeps the twelve most
+  recently suspended actors ready for scrolling or resuming. Use `remove`
+  for immediate release and `clear` when changing palettes.
+  `MeshRig.portraitView` leaves room for a moving tip outside the rest square.
+- `portable.mjs` splits the player, rigs and drawings into local chunks at
+  build time. `src/export.js` walks that dependency list when the user copies
+  an animated card. Each snippet contains one rig, one subject and their
+  dependencies. It mounts on the preceding canvas and defines no globals.
 - `src/habitats/` owns simulation, attachment order and atmospheric passes.
   `src/compat.js` exposes the studio's original Paper, Rig, Creatures and MeshRig
   alongside LivingInk, Field, Habitats and Atmosphere.
@@ -61,6 +78,34 @@ For fauna use `kind:'fauna'` and a matching rig. See `fauna/sumi.js` and
 and `stem` or `tendril(cubic,width,color,opacity)` with a flat eight-number cubic.
 Use `LivingInk.paint(id,{dark:false},true)` to record replayable steps.
 
+### Painting a wash
+
+Use pigment names from both palettes in `src/core/paper-brush.js`. The helpers
+in `src/catalog/watercolor.js` build linear (`flow`) and radial (`pool`) gradients
+in the same 506 px space as the drawing. Give them at least two stops. A stop
+can be a name, `[name, alpha]` or `[name, alpha, position]` with alpha and
+position between 0 and 1. The brush resolves each stop on the target canvas
+when painting or replaying a mark.
+
+```js
+import { flow, stain } from '../watercolor.js';
+
+// Inside a layer function in src/catalog/flora/
+const blade = 'M153 365 Q138 246 318 112 Q263 288 153 365Z';
+b.wash(blade, flow(153,365,318,112,'cedar','olive',['sage',.22]), .85);
+b.clip(blade, () => {
+  stain(b,189,282,37,16,-.62,['sage','olive'],.56);
+});
+```
+
+Use `b.group(label,seconds,callback)` for related marks such as a tuft of fur
+or a single webbed toe. Keep separate structures on separate replay steps.
+`ribbon(axis, width)` sweeps a wash along rig knots. The width function
+receives the fraction along the knot list, station index and signed side.
+Its `shape()` gives a closed path for a wash, and `edge(side)` returns the
+points along one edge. Keep the axis and rig chain in the same coordinate
+system. A mark drawn directly on the canvas bypasses recording.
+
 ## Rig inputs and parts
 
 All specs require `center`. Chains run root to tip, have at least two distinct
@@ -69,18 +114,36 @@ means `[root,tip]`. See `test/fixtures.mjs` for minimal geometry for each new ri
 
 | Archetype | Spec and painted parts |
 | --- | --- |
-| spineWave | `spine` for body, optional `eye`, `anchorIdx`, `fins: [[root,polygon],…]`, `finRoots`, `finTypes` for fin0… and `tailSpec: {root,lobeA,lobeB,len}` for a forked tail. An unbranched tail follows the spine. |
+| spineWave | `spine` for body, optional `eye`, `anchorIdx`, `fins: [[root,polygon],…]`, `finRoots`, `finTypes` for fin0… and `tailSpec: {root,lobeA,lobeB,len}` for a forked tail. An unbranched tail follows the spine. Set `train` to the index of a long fin that follows the tail wake, as in betta. |
 | wingedFlier | body uses `axial` from occiput to rump, interior `anchorIdx`, `heading`, `eye`, `beak: {root,tip,grip}`, optional `feet`. Supply two four-station `wings` for wing0/1 and the three-link `aero` record shown in swallow.js (sweeps, elevation, excursion, yaw and camera pitch in degrees). Use one `tailChain` or two `streamers` for tail. The long-neck profile uses `torso`, `neckChain`, `tailChain`, two three-link `legChains` and leg0/1. Optional `foldAngle` pair for perch. Omit legacy scanProfile on new art. |
 | sentinelIK | body, neck, leg0/1 use `chest`, `neck`, `eye`, `beak`, `legs` (two hip/knee/foot triples). Scan masks are calibrated to the standing heron. |
-| seatedCompanion | body, head use `feet`, `head`. Optional `ears` pivots and `earTips` for ear0…, `eyes` triples [x,y,angle] for blinking eye0…, `throat` pivot, `tail` chain for tail, `hop:true`. Drive with local `extra.pointer`, `hop` impulse and `crouch`. |
-| hingedFlitter | body uses `axis`, wing0… use two or four `wings` pairs, optional `buzz` in rad/s and `feet`. Supports hover and perch. |
+| seatedCompanion | body, head use `feet`, `head`. Optional `ears` pivots and `earTips` for ear0…, `eyes` triples [x,y,angle] for blinking eye0…, `throat` pivot, `tail` chain, `tailSweep` multiplier, `lookRange` multiplier and `hop:true`. Use `farSocket:true` and paint farSocket and eye1 before the head for an occluded eye. Drive with local `extra.pointer`, `hop` impulse and `crouch`. |
+| hingedFlitter | body uses `axis`, wing0… use two or four `wings` pairs, optional `buzz` in rad/s and `feet`. `perchSweep` sets the resting angle. Optional `hinge: {maxFold,sweep,lag,trails}` folds along the body. Two trail chains on the hindwings drive lagging streamers. |
 | rayGlide | body and fin0/1 use a continuous surface driven by `nose`, `center`, `span` and two `ridges`. A separate `tail` chain starts on the disc and emits a wake. |
 | radialPulse | bell uses `rim` points, tentacle0… use `tentacles` chains starting on the rim. Optional pulse `rate`. |
 | carapacePaddle | shell, head, tail, flipper0…3 use `head`, `tail` pairs and four `flippers` pairs. Drive with `extra.angle` and `retract`. |
-| segmentedFlick | body uses `axis`, leg0… use `legs` pairs, antenna0/1 use two `antennae` chains. Drive with `extra.flick` or dart. |
-| cantileverSway | stem0… use `stems` chains, cluster0… use `clusters: [{stem,root,tip}]`. Exports root, perch, perch0…, shed0… and triggered names in `pose.shed`. |
+| segmentedFlick | body uses `axis`, leg0… use `legs` chains with two or more stations, antenna0/1 use two `antennae` chains. Drive with `extra.flick` or dart. |
+| cantileverSway | stem0… use `stems` chains, cluster0… use `clusters: [{stem,root,tip}]`. Optional `parents: {1:0}` attaches stem1 to stem0. Parents must precede children. Use `submerged:true` to sample currents. Exports root, perch, perch0…, shed0… and triggered names in `pose.shed`. |
 | pendulumStrand | bough uses `bough` chain, strand0… use `strands` chains starting on the bough. Exports root, perch and tip0… |
-| buoyantPad | pad0… use `pads: [{center,radius,slit}]`. Draw the slit in the wash. Optional petal0… use `petals: [{pad,root,tip}]`. Exports seat, perch and seat0… |
+| buoyantPad | pad0… use `pads: [{center,radius,slit}]`. Draw the slit in the wash. Supply `rim` points per pad for a custom outline guide. Optional petal0… use `petals: [{pad,root,tip}]`. Exports seat, perch and seat0… |
+
+## A single drawing
+
+The gallery, copied HTML and `LivingInk.mount` default to `ink: 'sumi'`.
+The brush converts pigment to neutral ink as each wash dries, preserving the
+alpha, grain and pooling. Pass `ink: 'color'` for watercolor. The low-level
+`LivingInk.paint` keeps color as its default so the studio can change its
+monochrome slider and the review can reproduce the original reference set.
+
+The player accepts `dark` for light marks on dark paper, `speed` as a
+multiplier, `autoplay` to override the system motion preference and
+`forceCPU` for a Canvas2D surface. It returns `play()`, `pause()`,
+`seek(seconds)` and `dispose()`. Calling `mount` again on the same canvas
+releases the previous player.
+
+When adding a rig, keep the registration name and filename paired, for
+example `wingedFlier` in `winged-flier.js`. The offline copy test in
+`npm run test:gallery` exercises every card in a fresh document.
 
 ## Runtime contracts
 
@@ -92,8 +155,8 @@ positive affine fallback. `articulation.js` implements this interface for
 chain and hinge rigs. Add a geometry fixture when adding an archetype.
 
 Call `LivingInk.pose(id,t,mode,steer,boost,lag,gaze,extra)`. All arguments after
-time are optional. Modes are ambient, glide, dart, turn, breathe, pearl and
-rest. Rest returns the original coordinates even with active controls.
+time are optional. Modes include ambient, glide, dart, turn, breathe, pearl, flit,
+perch and rest. Rest returns the original coordinates even with active controls.
 `anchors(pose)` returns local live points. `mesh(id,part,bounds,step,visible)`
 binds once. `update(mesh,pose)` writes local Float32 positions and limits
 deformation if a face would collapse. Use `deformSafe(pose,v,mesh.lambda)`

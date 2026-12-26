@@ -5,6 +5,13 @@
   "engines": { "node": ">=20" },
   "type": "module",
   "exports": "./dist/living-ink.esm.js",
-  "scripts": { "build": "node build.mjs", "test": "node verify.mjs" },
+  "scripts": {
+    "dev": "node dev.mjs",
+    "build": "node build.mjs && node build-site.mjs",
+    "build:offline": "node build.mjs",
+    "build:site": "node build-site.mjs",
+    "test": "node verify.mjs && node test/dev.mjs && node test/site.mjs",
+    "test:gallery": "node test/gallery.mjs && node test/export.mjs"
+  },
   "devDependencies": { "rollup": "4.70.1" }
 }

@@ -1,151 +1,124 @@
 import { LivingInk } from '../../core/registry.js';
-import { bloom, strokes } from '../marks.js';
+import { spline } from '../../core/math.js';
+import { flow, pool, lines, stains } from '../watercolor.js';
+import { ribbon } from '../ribbons.js';
 
-const rim=[[111,196],[163,211],[219,220],[285,220],[343,211],[395,196]];
-const tips=[[81,386],[181,427],[207,466],[309,445],[325,405],[425,367]];
-const tentacles=rim.map(([x,y],i)=>Array.from({length:13},(_,j)=>{
-  const t=j/12,[u,v]=tips[i];
-  return [x+(u-x)*t+Math.sin(Math.PI*t)*Math.sin(8*t+i*1.9)*24,y+(v-y)*t];
-}));
-
-// Interpolate the chain stations with a continuous tangent at each fold.
-function curves(points){
-  return points.slice(1).map((q,j)=>{
-    const p=points[j],a=points[j-1]??p,z=points[j+2]??q;
-    return [...p,...p.map((v,k)=>v+(q[k]-a[k])/6),...q.map((v,k)=>v-(z[k]-p[k])/6),...q];
-  });
-}
+const paths=[
+  [[161,144],[163,184],[148,210],[109,230],[88,249],[75,280]],
+  [[193,141],[175,191],[155,222],[138,244],[113,261],[86,297]],
+  [[232,144],[216,196],[173,245],[140,260],[101,270],[78,292],[68,335]],
+  [[252,149],[229,199],[196,236],[169,298],[159,364],[167,396],[126,467]],
+  [[273,157],[260,213],[217,252],[204,272],[162,298],[134,362],[99,390],[84,429]],
+  [[294,159],[278,219],[291,276],[272,315],[244,333],[217,388],[207,425],[178,444]],
+  [[309,172],[293,213],[265,254],[232,277],[190,296],[157,337],[166,389],[143,438]],
+  [[345,183],[327,227],[333,289],[316,324],[268,349],[223,395]],
+  [[389,199],[381,229],[343,262],[331,314],[293,339],[235,355],[202,396]]
+];
+const tentacles=paths.map(line=>spline(line,26));
+const rim=tentacles.map(line=>line[0]);
 
 function arm(b,i){
-  const line=tentacles[i],wide=i>0&&i<5,w=wide?16:6;
-  const edge=(side,scale=1)=>line.map(([x,y],j)=>{
-    const t=j/12;
-    return [x+side*w*scale*(1-t)**.64*(.86+.29*Math.sin(j*2.3+side)),y];
+  const axis=tentacles[i],x=axis.at(-1)[0],y=axis.at(-1)[1];
+  if(i<3||i>6){
+    const cord=ribbon(axis,t=>2.38*(1-.81*t)*(1.08+.2*Math.sin(13*t+i)));
+    b.wash(cord.shape(),flow(...axis[0],x,y,'periwinkle','haze',['mauve',.47]),.62,.33);
+    b.wash(cord.shape(-.8,-.23),flow(...axis[0],x,y,'slate',['periwinkle',.04]),.4);
+    return;
+  }
+  const lace=ribbon(axis,(t,j,side)=>{
+    const w=(i===6?17:22)*(1-t)**.49;
+    return w*(.99+.21*Math.cos(j*1.53+i+side)+.11*Math.sin(j*3.51+i));
   });
-  const left=edge(-1),right=edge(1);
-  const trace=points=>curves(points).map(c=>' C'+c.slice(2)).join('');
-  const veil='M'+left[0]+trace(left)+' L'+right.at(-1)+trace(right.slice().reverse())+'Z';
-  b.wash(veil,i%2?'ice':'mist',wide?.34:.22,.73);
-  b.clip(veil,()=>{
-    for(let j=1;j<11;j+=2){
-      const [x,y]=line[j];
-      b.lobe(x,y,w,15,Math.sin(j)*.4,j%4===1?'slate':'blossom',.22);
-    }
-  });
-  for(const side of [-1,1]){
-    const fringe=edge(side,1.08);
-    b.group('Pleat the oral veil',.48,()=>{
-      for(let j=0;j<12;j++){
-        const [x,y]=fringe[j],[u,v]=fringe[j+1],h=side*(12-j)*(wide?1.13:.54);
-        if(wide){
-          const path='M'+[x,y]+' C'+[x+h*2,y+6,u-h*.4,v-7,u+h,v]
-            +' Q'+[u-1.3*h,v-3,x,y]+'Z';
-          b.wash(path,j%2?'petal':'ice',.35+.28*b.r(),.65);
-          b.stroke([x,y,x+h*1.7,y+7,u-h*.2,v-8,u+h,v],2.8,'snow',.81);
-          for(let k=0;k<4;k++){
-            const t=b.r(),r=.54+1.65*b.r();
-            b.dot(x+(u-x)*t+h*.45,y+(v-y)*t,r,r*.78,k%2?'slate':'blossom',.47);
-          }
-        }
-        b.tendril([x,y,x+h,y+6,u+h,v-5,u,v],wide?2.7:1.6,side<0?'slate':'warm',.58);
+  const wash=flow(...axis[0],x,y,i===3?'mauve':'periwinkle',i===3?'peach':'haze','pearl',['pearl',.48]);
+  b.wash(lace.shape(),wash,.62,.68);
+  b.wash(lace.shape((t,j)=>.3*Math.sin(.37*j+i),.89),
+    flow(...axis[0],x,y,'haze','paper',['chalk',.5]),.73);
+  b.wash(lace.shape(-.98,(t,j)=>.42*Math.cos(j*.5+i)),
+    flow(...axis[0],x,y,i===3?'mauve':'slate','periwinkle',['mauve',.17]),i===3?.27:.39);
+  for(const d of [-1,1]){
+    b.group('Pleats along the free edge',.58,()=>{
+      for(let j=1;j<axis.length-1;j++){
+        const t=j/(axis.length-1),k=1-t*.9;
+        const a=lace.at(j,d*.86),z=lace.at(j+1,d*.91);
+        const path='M'+a+' Q'+[...lace.at(j,d*(1.35+b.r()*.64)),...z]+' Q'+
+          [...lace.at(j+1,-.24*d),...a]+'Z';
+        b.wash(path,d===1?'chalk':i===3?'dove':'haze',.31+.43*b.r(),.61);
+        if(b.r()<.47)b.lobe(...a,6*k,9*k,b.r(),d===1?'rice':'periwinkle',.23,.4);
       }
     });
   }
-  // Long, loose filaments slip out from underneath each pleated arm.
-  for(const d of [-1,0,1]){
-    const thread=line.map(([x,y],j)=>[x+d*(j+14*Math.sin(j*.83+i)*Math.sin(j*Math.PI/12)),y]);
-    const segments=curves(thread);
-    b.group('Silk filament',.33,()=>{
-      for(const c of segments) b.tendril(c,d?1.9:3.2,d===0?'coal':d<0?'slate':'blossom',d?.54:.69);
-    });
-  }
+  b.wash(lace.shape(-.11,.01),flow(...axis[0],x,y,'silver','periwinkle','mist'),.57,.29);
+}
+
+function rose(b,x,y,angle,scale){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const pt=(u,v)=>[x+scale*(u*c-v*s),y+scale*(u*s+v*c)];
+  const path='M'+pt(-3,2)+' C'+[...pt(6,-24),...pt(52,-25),...pt(55,-2)]+' C'+
+    [...pt(57,28),...pt(18,23),...pt(1,8)]+' Q'+[...pt(23,12),...pt(26,4)]+'Z';
+  b.wash(path,'chalk',.61,.3);
+  b.wash('M'+pt(5,1)+' C'+[...pt(20,-15),...pt(46,-17),...pt(48,-3)]+' C'+
+    [...pt(51,14),...pt(17,17),...pt(5,1)]+'Z',
+    flow(...pt(0,0),...pt(48,0),'pearl','peach','mauve'),.57);
+  b.lobe(...pt(30,1),13*scale,6*scale,angle,'haze',.53);
+  b.stroke([...pt(13,-6),...pt(32,-17),...pt(50,-11),...pt(47,4)],4,'coral',.45);
 }
 
 function bell(b){
-  const dome='M83 193 C87 103 162 42 252 44 C347 40 420 112 423 193 Q406 214 378 209 Q360 228 333 221 Q304 239 278 229 Q252 244 227 229 Q196 238 171 221 Q146 227 125 208 Q100 213 83 193Z';
-  const light=b.opts.dark?'ink':'snow';
-  b.wash(dome,'ice',.38,1.24);
-  b.clip(dome,()=>{
-    b.wash('M77 194 Q242 124 433 188 L435 253 77 253Z','slate',.26);
-    bloom(b,145,149,35,69,.6,'slate',.44);
-    bloom(b,305,88,65,27,.28,'mist',.49);
-    bloom(b,249,150,66,37,0,'blossom',.22);
-    b.lobe(227,92,76,28,-.22,light,.27);
-    // Branch the radial canals under the glass. Stagger the forks so
-    // neighbouring channels leave a lacework of lighter, unpainted windows.
-    function canal(d,t){
-      const u=1-t;
-      return [253+d*169*(1-u**2.1),52+u*t*(22+47*d*d)+t*t*(178-37*d*d)];
-    }
-    for(let i=-6;i<=6;i++){
-      const d=i/6,x=253+d*169,y=231-38*d*d;
-      const rib=[253,52,253+d*118,59+16*d*d,x,112,x,y];
-      b.group('Branch a radial canal',.34,()=>{
-        b.stroke(rib,9,'ice',.34);
-        b.stroke(rib,2.4,'slate',.54);
-        b.stroke([x-4,y,x-6,128,253+d*117,59+16*d*d,253,52],3.4,light,.47);
-        for(const side of [-1,1]){
-          const split=.42+b.r()*.21;
-          const pt=(t,k=0)=>canal(d+side*.083*k,t);
-          b.stroke([...pt(split),...pt(.72,.94),...pt(.87,.54),...pt(1,1)],1.4,'teal',.55,.28);
-          b.stroke([...pt(.73,.53),...pt(.84,1),...pt(.84,.85),...pt(.96,1.42)],1.15,'slate',.59,.14);
-        }
-        for(let j=0;j<13;j++){
-          const r=.86+1.54*b.r(),k=d+(b.r()-.5)*.14;
-          b.dot(...canal(k,.4+b.r()*.56),r,r*.77,j%4?light:'teal',.69);
-        }
-      });
-    }
-    // Four open horseshoes face the centre of the bell.
-    for(let i=0;i<4;i++){
-      const a=i*Math.PI/2+.63;
-      const pt=(u,v)=>[253+u*Math.cos(a)-v*Math.sin(a),137+.79*(u*Math.sin(a)+v*Math.cos(a))];
-      const loop='M'+pt(11,-7)+' C'+pt(59,-51)+' '+pt(66,49)+' '+pt(11,8)
-        +' C'+pt(49,26)+' '+pt(49,-27)+' '+pt(11,-7)+'Z';
-      b.wash(loop,'blossom',.69,1.15);
-      b.group('Granulate a rose horseshoe',.21,()=>{
-        b.clip(loop,()=>{
-          for(let j=0;j<26;j++){
-            const a=(b.r()-.5)*4.45;
-            b.dot(...pt(29+20*Math.cos(a),19*Math.sin(a)),2.8,2.1,j%3?'rust':'petal',.63);
-          }
-        });
-      });
-      b.stroke([...pt(12,-8),...pt(56,-46),...pt(64,47),...pt(12,8)],3,'coal',.58);
-      b.stroke([...pt(16,-7),...pt(47,-32),...pt(55,30),...pt(16,8)],3,light,.81);
+  const underside='M151 141 Q143 184 188 193 L210 204 Q220 207 228 200 Q264 191 280 177 Q301 235 345 231 Q366 241 404 222 C344 129 205 94 151 141Z';
+  b.wash(underside,flow(262,137,236,209,'periwinkle','haze',['haze',.58]),.71,.65);
+  b.clip(underside,()=>{
+    stains(b,[[200,165,49,23,.11,['periwinkle','haze','lilac'],.51],
+      [343,197,49,25,.22,['slate','periwinkle','haze'],.61]]);
+    for(const [x,y] of rim){
+      b.stroke([x+6,y,x-7,y+8,x-16,y+44,x-8,y+60],9,'periwinkle',.38);
+      b.stroke([x+12,y+3,x-3,y+19,x-9,y+37,x-6,y+66],4,'frost',.71);
     }
   });
-  strokes(b,[
-    [6,'slate',.8,83,194,88,93,173,40,256,44],
-    [5,'coal',.6,309,51,381,66,420,141,423,194],
-    [9,light,.8,111,132,140,78,204,49,263,52],
-    [4,'slate',.76,84,193,170,155,342,156,423,193],
-    [8,'ice',.8,84,192,151,239,341,249,423,192],
-    [4,light,.98,87,191,168,235,341,241,420,191]
-  ]);
-  for(let j=0;j<8;j++){
-    const point=t=>[85+t*42,193+38*Math.sin(t*Math.PI/8)];
-    const [x,y]=point(j),[u,v]=point(j+1);
-    b.stroke([x,y,x+9,y+9,u-9,v+10,u,v],4,'slate',.83);
-    b.stroke([x,y-2,x+10,y+5,u-8,v+7,u,v-2],3,light,.97);
-    b.group('Fringe a scallop',.18,()=>{
-      for(let i=0;i<13;i++){
-        const t=i/13,[a,c]=point(j+t),h=4+17*b.r(),d=(j+t-4)*2;
-        const z=c+Math.sin(Math.PI*t)*7;
-        b.tendril([a,z,a+d*.51,z+5,a+d-3,z+h*.7,a+d,z+h],.92+b.r(),i%3?'slate':'blossom',.64);
+  const dome='M147 162 C126 115 201 12 309 45 C398 68 466 165 405 225 Q399 212 385 215 Q373 217 366 201 Q351 201 341 188 Q322 185 318 180 Q304 183 294 170 Q275 171 261 159 Q247 161 232 147 Q220 150 210 143 Q190 148 183 143 Q150 137 147 162Z';
+  b.wash(dome,pool(260,164,152,'paper','chalk','haze','periwinkle'),.79,.59);
+  b.clip(dome,()=>{
+    stains(b,[[236,72,56,16,-.35,['silver','periwinkle','haze'],.39,19],
+      [365,100,61,26,.71,['haze','periwinkle','silver'],.47,22],
+      [408,170,14,49,-.33,['haze','periwinkle','lilac'],.48],
+      [220,112,53,29,-.45,['rice','haze','pearl'],.38]]);
+    b.wash('M154 166 C171 37 347 12 414 189 Q325 128 154 166Z',
+      flow(283,43,263,129,['periwinkle',.14],'haze',['paper',.07]),.53);
+    b.group('Lost scallops in the clear rim',.71,()=>{
+      for(let j=0;j<19;j++){
+        const t=j/18,x=148+258*t,y=145+78*t*t-8*Math.sin(t*3.74);
+        const dx=7+16*Math.sin(t*3.14);
+        const p='M'+[x,y+1]+' C'+[x-8,y-21,x+dx,y-54,x+dx+12,y-53]+' Q'+[x+14,y-20,x+17,y+8]+'Z';
+        b.wash(p,flow(x,y+3,x+14,y-45,j%3?'rice':'haze',['chalk',.03]),.45+.4*b.r(),.25);
+        b.stroke([x+2,y,x-8,y-11,x+6,y-28,x+dx,y-50],3.6,j%3?'haze':'rice',.46);
       }
-      b.dot(x,y,3.2,3.2,'teal',.83);
-      b.dot(x-1,y-1,1.7,1.7,light,.94);
     });
-  }
+    for(const row of [[298,88,-2.57,.96],[292,95,3.03,1.04],[301,102,1.1,1.03],[307,92,.31,.99]])rose(b,...row);
+    b.wash('M161 125 C207 52 324 20 411 138 Q367 75 161 125Z','chalk',.14);
+  });
+  b.group('Round the lip of the bell',.64,()=>{
+    for(let i=0;i<17;i++){
+      const t=i/16,x=152+244*t,y=142+68*t*t-6*Math.sin(t*4.62);
+      const h=7+5*b.r();
+      b.lobe(x,y,h*.83,h,-.78,'haze',.42,.31);
+      b.lobe(x-1,y-3,h*.98,h*1.18,.23,'chalk',.69,.13);
+    }
+  });
+  lines(b,[[2.6,'periwinkle',.63,147,160,129,101,215,13,309,45],
+    [2.5,'periwinkle',.61,299,43,395,57,463,170,405,225],
+    [2.4,'haze',.39,146,165,162,91,338,186,397,220]]);
 }
 
+const names=['Left silk thread','Left fringe','Far thread','Rose veil','Trailing arm',
+  'Right oral arm','Near oral arm','Right silk thread','Outer thread'];
+const labels={bell:'Moon bell and four rose horseshoes'},layers={};
+for(const i of [0,8,1,7,2,3,5,4,6]){
+  labels['tentacle'+i]=names[i];
+  layers['tentacle'+i]=b=>arm(b,i);
+}
+layers.bell=bell;
+
 LivingInk.registerSubject({
-  id:'jellyfish', name:'Moon Jellyfish', kind:'fauna', archetype:'radialPulse', group:'Drifters',
-  summary:'Glass bell with branching canals, rose horseshoes and pleated oral arms',
-  spec:{center:[253,149],rim,tentacles,rate:2.28},
-  labels:{tentacle0:'Left fringe',tentacle1:'Left outer arm',tentacle2:'Left inner arm',
-    tentacle3:'Right inner arm',tentacle4:'Right outer arm',tentacle5:'Right fringe',bell:'Moon bell and four horseshoes'},
-  layers:{tentacle0:b=>arm(b,0),tentacle5:b=>arm(b,5),tentacle1:b=>arm(b,1),
-    tentacle4:b=>arm(b,4),tentacle2:b=>arm(b,2),tentacle3:b=>arm(b,3),bell}
+  id:'jellyfish',name:'Moon Jellyfish',kind:'fauna',archetype:'radialPulse',group:'Drifters',
+  summary:'Glass bell with rose horseshoes, pleated oral arms and fine drifting threads',
+  spec:{center:[262,181],rim,tentacles,rate:2.28},labels,layers
 });

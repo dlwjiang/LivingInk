@@ -13,9 +13,10 @@ LivingInk.registerArchetype('seatedCompanion',s=>{
     const body=pivot(feet,lift,.025*p.turn,1+.06*crouch,1+.022*p.breathe-.19*crouch);
     set('body',body,[feet,center,head]);
     const aim=e.pointer?.map((v,i)=>(v-head[i])/100)??p.gaze;
-    const tilt=.25*clamp(aim[1],-1,1)+.13*clamp(aim[0],-1,1)+.038*Math.sin(p.t*1.7);
+    const tilt=(s.lookRange??1)*(.25*clamp(aim[1],-1,1)+.13*clamp(aim[0],-1,1)+.038*Math.sin(p.t*1.7));
     const look=pivot(head,body(...head),tilt);
     set('head',look,[head,s.eye??[head[0]+15,head[1]]]);
+    if(s.farSocket)set('farSocket',look);
     // Collapse each painted eye in its own lid plane while keeping the
     // corners attached to the turning skull. One clock for the pair.
     const phase=p.t*(s.blinkRate??1.38)+.16*Math.sin(p.t*.93);
@@ -36,6 +37,7 @@ LivingInk.registerArchetype('seatedCompanion',s=>{
       const flick=.12*Math.sin(4*p.t+i)*Math.pow(.5+.5*Math.cos(p.t*2+i),6);
       set('ear'+i,pivot(ear,look(...ear),tilt+flick),[ear,s.earTips?.[i]??[ear[0],ear[1]-20]]);
     }
-    if(tail) chain('tail',body(...tail[0]),u=>u*(.61*p.amp*Math.sin(p.t*2.7-u*2)+.18*p.turn));
+    // Long upright tails have a short sweep to clear the back at full flex.
+    if(tail)chain('tail',body(...tail[0]),u=>u*(s.tailSweep??1)*(.61*p.amp*Math.sin(p.t*2.7-u*2)+.18*p.turn));
   });
 });

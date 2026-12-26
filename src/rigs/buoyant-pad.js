@@ -16,7 +16,7 @@ LivingInk.registerArchetype('buoyantPad',s=>{
       const origin=[x+4*Math.sin(phase*.45)+cx*6+wx*9,y+2*Math.cos(phase)+cy*4+wy*6+load*7];
       const angle=.04*Math.sin(phase*.6)+clamp(wx*.14,-.28,.28);
       const pad=pivot(center,origin,angle,1,1-clamp(.06*load+.12*Math.abs(wy),0,.32));
-      const rim=Array.from({length:17},(_,j)=>{
+      const rim=pads[i].rim??Array.from({length:17},(_,j)=>{
         const a=slit+.09+(Math.PI*2-.18)*j/16;
         return [x+radius*Math.cos(a),y+radius*Math.sin(a)];
       });

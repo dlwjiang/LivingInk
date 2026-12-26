@@ -6,6 +6,7 @@ import { fingerprint } from './sources.mjs';
 import * as library from './dist/living-ink.esm.js';
 import { registerFixtures } from './test/fixtures.mjs';
 import { verifyBrush } from './test/brush.mjs';
+import { verifyPainter } from './test/painter.mjs';
 
 const read=file=>readFile(new URL(file,import.meta.url),'utf8');
 const html=await read('demo.html');
@@ -23,6 +24,8 @@ for(const [,data] of pngs){
   assert.equal(buf.readUInt32BE(16),506);assert.equal(buf.readUInt32BE(20),506);
 }
 console.log('Bundle OK · classic script, 6 PNGs, no external resources');
+verifyPainter(await read('src/painter.js'));
+console.log('Painter OK · queue replacement, worker fallback, idle tabs and layer disposal');
 const {Rig:R,MeshRig:MProj,LivingInk:L,Field,Habitats}=library;
 const esm=await read('dist/living-ink.esm.js');
 const stamp=await fingerprint();
@@ -221,6 +224,29 @@ console.log('Bird anatomical invariants & Pearl grip alignment (< 0.5 CSS px) OK
   console.log('Crane two-sided downstroke wings & root continuity OK (F10 w0='+a0.toFixed(0)+', w1='+a1.toFixed(0)+')');
 }
 
+// In a small bird's full downstroke both wings must clear the breast.
+// A few isolated feather tips look like feet when the far wing is hidden.
+for(const id of ['sparrow','kingfisher']){
+  const {spec:s}=L.getSubject(id);
+  for(let k=0;k<24;k++){
+    const angle=Math.PI*k/12,t=angle/s.aero.omega,p=L.pose(id,t,'ambient');
+    for(const j of [0,1]){
+      const mesh=L.mesh(id,'wing'+j,undefined,22);
+      L.update(mesh,p);
+      assert.ok(mesh.reversible&&mesh.lambda===1,id+' wing reversal');
+      const tip=L.deform(p,L.bind(id,...s.wings[j][3],'wing'+j));
+      assert.ok(dist2(tip,p.lines[j][3])<5,id+' feather lag');
+      if(k===12)assert.ok(tip[1]>L.anchors(p).feet[1]+32,id+' wing hidden on downstroke');
+    }
+  }
+  const p=L.pose(id,1.2,'perch');
+  for(const j of [0,1]){
+    const folded=L.deform(p,L.bind(id,...s.wings[j][3],'wing'+j));
+    assert.ok(folded[1]<L.anchors(p).feet[1]&&folded[0]>s.center[0],id+' folded wing');
+  }
+}
+console.log('Small bird wing reversals, downstroke clearance and folds OK');
+
 // Exercise the actual software rasterizer on a 1:1 shared diagonal. Every
 // pixel must be covered exactly once, even with translucent pigment.
 const {Software}=MProj;
@@ -301,6 +327,22 @@ fallback.updateTexture(softLayer,emptySource);
 assert.equal(softLayer.pixelsSoft,null,'Software.updateTexture must clear pixelsSoft');
 fallback.render([softLayer],16,16,{opacity:0.61,washSoftness:0.1,depthStrength:0});
 assert.equal(ctx.result[3],0,'Stale pixelsSoft leaked after Software.updateTexture');
+// Sumi can sample a single channel only when no colour grading or colour
+// layer is involved. Cover translucent overlap, a folded wing and clearing.
+{
+  const pixels=new Uint8ClampedArray(16*16*4);
+  for(let i=0;i<256;i++)pixels.set([i>>1,i>>1,i>>1,i],4*i);
+  const gray=[{...ovB,pixels},{...foldedWing,pixels}];
+  for(const [extra,style] of [[[],undefined],[[ovA],undefined],[[],{tintStrength:.8,density:.75}]]){
+    const layers=[...gray,...extra];
+    fallback.render(layers,16,16,style);
+    const expected=ctx.result.slice();
+    fallback.render([...gray.map(l=>({...l,neutral:true})),...extra],16,16,style);
+    assert.deepEqual(ctx.result,expected,'Sumi fast path changed the drawing');
+  }
+  fallback.render([],16,16);
+  assert.ok(ctx.result.every(value=>value===0),'Ink remained outside the new frame');
+}
 console.log('Canvas2D shared-edge, two-sided single-cover, overlap-density, updateTexture & capillary dissolve OK');
 
 // Test every discovered module and every rig without shipping placeholder catalog art.
@@ -347,6 +389,13 @@ for(const {id,archetype,spec} of L.listSubjects()){
           assert.ok(dist2(safe,[xy[j*2],xy[j*2+1]])<1e-4,label+' safe deformation');
         }
       }
+      if(archetype==='hingedFlitter'){
+        spec.wings.forEach(([root,tip],j)=>{
+          const at=(q,part)=>L.deform(p,L.bind(id,...q,part));
+          assert.ok(dist2(at(root,'body'),at(root,'wing'+j))<1e-8,label+' wing hinge');
+          assert.ok(dist2(at(tip,'wing'+j),p.lines[j+1][1])<1e-8,label+' wing tip');
+        });
+      }
       if(archetype==='rayGlide'){
         const [x,y]=spec.tail[0];
         assert.ok(dist2(L.deform(p,L.bind(id,x,y,'body')),L.deform(p,L.bind(id,x,y,'tail')))<1e-8,label+' detached tail');
@@ -359,6 +408,23 @@ for(const {id,archetype,spec} of L.listSubjects()){
       }
       if(archetype==='spineWave'){
         for(let j=1;j<spec.spine.length;j++)assert.ok(Math.abs(dist2(p.lines[0][j],p.lines[0][j-1])-spec.segLen[j])<1e-6);
+        spec.finMeta.forEach(({tip},j)=>{
+          const point=L.deform(p,L.bind(id,...tip,'fin'+j));
+          assert.ok(dist2(point,p.lines[j+1][1])<1e-7,label+' fin guide '+j);
+        });
+      }
+      if(archetype==='segmentedFlick'){
+        let k=1;
+        for(const [key,chains] of [['leg',spec.legs],['antenna',spec.antennae]]){
+          chains.forEach((limb,j)=>{
+            const line=p.lines[k++];
+            assert.equal(line.length,limb.length,label+' articulated '+key);
+            assert.ok(dist2(line[0],L.deform(p,L.bind(id,...limb[0],'body')))<1e-7,label+' '+key+' root');
+            limb.forEach((q,i)=>{
+              assert.ok(dist2(line[i],L.deform(p,L.bind(id,...q,key+j)))<1e-7,label+' '+key+' joint '+i);
+            });
+          });
+        }
       }
       if(archetype==='wingedFlier'){
         for(let j=0;j<2;j++){
@@ -368,6 +434,27 @@ for(const {id,archetype,spec} of L.listSubjects()){
       }
       if(archetype==='cantileverSway'||archetype==='pendulumStrand'){
         assert.ok(dist2(anchors.root,(spec.bough??spec.stems[0])[0])<1e-9,label+' detached root');
+      }
+      if(archetype==='buoyantPad'){
+        for(const [i,{center,rim=[]}] of spec.pads.entries()){
+          const at=q=>L.deform(p,L.bind(id,...q,'pad'+i));
+          assert.ok(dist2(at(center),anchors['seat'+i])<1e-8,label+' pad seat '+i);
+          rim.forEach((q,j)=>assert.ok(dist2(at(q),p.lines[i][j+1])<1e-8,label+' pad rim '+i));
+        }
+        for(const [i,{pad=0,root}] of (spec.petals??[]).entries()){
+          const at=part=>L.deform(p,L.bind(id,...root,part));
+          assert.ok(dist2(at('petal'+i),at('pad'+pad))<1e-8,label+' floating petal '+i);
+        }
+      }
+      if(archetype==='cantileverSway'){
+        for(const [i,parent] of Object.entries(spec.parents??{})){
+          const q=spec.stems[i][0],at=j=>L.deform(p,L.bind(id,...q,'stem'+j));
+          assert.ok(dist2(at(i),at(parent))<1e-8,label+' detached fork '+i);
+        }
+        for(const [i,{stem=0,root}] of (spec.clusters??[]).entries()){
+          const at=part=>L.deform(p,L.bind(id,...root,part));
+          assert.ok(dist2(at('cluster'+i),at('stem'+stem))<1e-8,label+' detached cluster '+i);
+        }
       }
       if(archetype==='radialPulse'||archetype==='pendulumStrand'){
         const lines=spec.tentacles??spec.strands;
@@ -381,6 +468,25 @@ for(const {id,archetype,spec} of L.listSubjects()){
   }
 }
 assert.deepEqual(tested,new Set(L.listArchetypes()));
+// Check delayed streamer motion, maximum fold and the return stroke.
+for(const mode of ['ambient','turn','dart','perch']){
+  for(let i=0;i<120;i++){
+    const args=[i/23,mode,Math.sin(i),+(mode==='dart'),.2,[.3,.1],{flex:1.5}];
+    const pose=L.pose('moth',...args),anchors=L.anchors(pose);
+    const [left,right]=pose.lines.slice(5);
+    for(let k=0;k<left.length;k++)assert.ok(left[k][0]+12<right[k][0],mode+' crossing streamers');
+    assert.ok(dist2(anchors.tip0,left.at(-1))<1e-8&&dist2(anchors.tip1,right.at(-1))<1e-8,'trailing tip guides');
+    const p=L.pose('butterfly',...args);
+    for(const side of [0,1]){
+      const point=(x,y,index)=>L.deform(p,L.bind('butterfly',side?506-x:x,y,'wing'+(index+side)));
+      const mark=point(214,305,2);
+      for(const x of [107,123,152,186]){
+        assert.ok(mark[1]>point(x,228,0)[1]+18,mode+' obscured hindwing eyespot');
+      }
+    }
+  }
+}
+console.log('Insect wing hinges, moth streamer clearance and swallowtail eyespots OK');
 // Keep coverage of every shipped subject but allow additions by discovery.
 for(const [kind,ids] of Object.entries({
   fauna:'sumi ochre swallow heron crane sparrow dragonfly moth tadpole shrimp turtle jellyfish cat fox frog bee butterfly kingfisher manta cuttlefish betta hare fawn hedgehog',
@@ -402,6 +508,54 @@ for(const entry of catalog){
   }
 }
 console.log(catalog.length+' catalog subjects ('+faunaCount+' fauna + '+floraCount+' flora) · '+tested.size+' archetypes · exact rest, finite anchors and positive areas OK');
+
+// Opposing water currents must bend the kelp in opposite directions.
+{
+  const sample=u=>L.pose('kelp',1.7,'ambient',0,0,0,[0,0],{
+    field:{current:()=>[u,0],wind:()=>{throw Error('Kelp sampled the wind')}}
+  });
+  const left=sample(-.5),right=sample(.5);
+  const {stems}=left.s;
+  assert.ok(dist2(L.anchors(left).perch0,L.anchors(right).perch0)>20,'Kelp failed to follow the current');
+  for(const p of [left,right]){
+    stems.forEach((line,i)=>{
+      if(i<4)assert.ok(dist2(line[0],p.lines[i][0])<1e-8,'Floating holdfast');
+      for(let j=1;j<line.length;j++){
+        const delta=dist2(line[j],line[j-1])-dist2(p.lines[i][j],p.lines[i][j-1]);
+        assert.ok(Math.abs(delta)<1e-7,'Stretched kelp blade');
+      }
+    });
+  }
+}
+console.log('Plant forks, bloom roots, notched pad guides and submerged blades OK');
+
+// Sample the painted lids in their own planes. The far eye sits behind
+// the muzzle, but must close in phase and stay fixed to the skull.
+{
+  const {spec,layers}=L.getSubject('frog');
+  assert.equal(spec.eyes.length,2);
+  for(const part of ['eye0','eye1','farSocket'])assert.equal(typeof layers[part],'function');
+  for(const t of [1.9,2.11,2.17,2.27,2.45]){
+    const p=L.pose('frog',t,'turn',.7,.3,0,[.8,-.6]);
+    const openings=spec.eyes.map(([x,y,a],i)=>{
+      const point=part=>L.deform(p,L.bind('frog',x,y,part));
+      assert.ok(dist2(point('farSocket'),point('head'))<1e-9);
+      const top=L.bind('frog',x+10*Math.sin(a),y-10*Math.cos(a),'eye'+i);
+      return dist2(L.deform(p,top),point('head'))/10;
+    });
+    assert.ok(Math.abs(openings[0]-openings[1])<1e-9,'frog lid timing');
+    if(t===2.17)assert.ok(openings[0]<.1,'frog closed blink');
+    if(t===1.9||t===2.45)assert.ok(openings[0]>.99,'frog reopens eyes');
+  }
+}
+for(const id of ['fox','cat']){
+  for(let i=0;i<90;i++){
+    const p=L.pose(id,i/15,'dart',Math.sin(i*.7),1);
+    const [x,y]=L.anchors(p).tail;
+    assert.ok(x>300&&x<470&&y>120&&y<240,id+' plume must clear its back');
+  }
+}
+console.log('Paired frog blink and seated tail clearance OK');
 
 function replay(f){
   f.reset();
@@ -473,6 +627,20 @@ renderer.draw([front,back]);
 assert.equal(frames,2);assert.equal(ctx.result[2],255);
 renderer.draw([front]);
 assert.equal(renderer.cache.size,1);
+const bound=renderer.cache.get(front);
+renderer.suspend(front,1);
+assert.equal(renderer.cache.size,0);
+renderer.drawOne(front);
+assert.equal(renderer.cache.get(front),bound,'Resume rebound the mesh');
+renderer.suspend(front,1);
+renderer.drawOne(back);
+renderer.suspend(back,1);
+assert.equal(renderer.retained.size,1);
+assert.equal(bound[0].pixels,null,'Evicted software pixels still allocated');
+const retained=renderer.retained.get(back);
+renderer.clear();
+assert.equal(renderer.retained.size,0);
+assert.equal(retained[0].pixels,null,'Retained actor survived clear');
 renderer.dispose();
 console.log('Multi-subject Canvas2D compositing OK');
 
@@ -529,6 +697,33 @@ for(const preset of Habitats.PRESETS){
   ctrl.setPointer(0,0,false);
   ctrl.dispose();
   assert.equal(h.actors.length,0,preset.id+' disposed cleanly');
+}
+// Track the whole trip, including a second gust, a paused resize and the
+// next automatic flight. The two perches can be hundreds of pixels apart.
+for(const [id,rider] of [['blossom-perch','sparrow'],['lotus-pond','dragonfly'],['poppy-meadow','bee']]){
+  const ctrl=Habitats.createPreset(id),a=ctrl.habitat.actors.find(a=>a.id===rider);
+  const host=a.attachment.host,landings=[];
+  const point=()=>[a.view.x,a.view.y];
+  let scale=1;
+  for(let i=0;i<720;i++){
+    if(i===10||i===60)ctrl.pulse();
+    if(i===78||i===510){
+      const before=point(),next=scale===1?.5:1;
+      ctrl.resize(960*next,560*next,1);
+      assert.ok(dist2(point(),before.map(v=>v*next/scale))<9*next,rider+' resized in flight');
+      scale=next;
+    }
+    const old=point(),airborne=!a.attachment;
+    ctrl.step(1/60);
+    assert.ok(dist2(old,point())<18*scale,rider+' jumped at frame '+i);
+    if(a.attachment){
+      const {anchor}=a.attachment;
+      if(airborne)landings.push(anchor);
+      assert.ok(dist2(a.anchors.feet,host.anchors[anchor])<1e-7,rider+' lost its perch');
+    }
+  }
+  assert.deepEqual(landings,rider==='bee'?['perch','perch']:['perch1','perch0']);
+  ctrl.dispose();
 }
 console.log(Habitats.PRESETS.length+' interactive habitat presets · stepping, perches, pulses, resize & disposal OK');
 

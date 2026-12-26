@@ -1,0 +1,46 @@
+{
+  "water": [
+    "sumi",
+    "ochre",
+    "betta",
+    "tadpole",
+    "turtle",
+    "shrimp",
+    "jellyfish",
+    "cuttlefish",
+    "manta"
+  ],
+  "air": [
+    "swallow",
+    "crane",
+    "heron",
+    "sparrow",
+    "kingfisher",
+    "dragonfly",
+    "moth",
+    "butterfly",
+    "bee"
+  ],
+  "garden": [
+    "cat",
+    "fox",
+    "hare",
+    "fawn",
+    "hedgehog",
+    "frog",
+    "bamboo",
+    "reeds",
+    "willow"
+  ],
+  "flora": [
+    "plum-blossom",
+    "water-lily",
+    "pine",
+    "maple",
+    "wisteria",
+    "iris",
+    "fern",
+    "poppy",
+    "kelp"
+  ]
+}

@@ -1,102 +1,125 @@
 import { LivingInk } from '../../core/registry.js';
-import { axis, dew, point, stations } from './botanical.js';
+import { spline } from '../../core/math.js';
+import { ribbon } from '../ribbons.js';
+import { flow, stain } from '../watercolor.js';
+import { axis, frame, point, stalk } from './botanical.js';
 
-const fronds=[
-  [244,455,241,228,159,72,53,90],
-  [251,455,282,246,367,183,465,209],
-  [234,456,182,319,97,289,44,337],
-  [260,456,313,380,399,340,452,386],
-  [250,452,272,342,211,232,289,126]
+const stems=[
+  spline([[247,456],[235,320],[208,206],[201,158],[209,112],[243,67],[285,37],[310,29]],36),
+  spline([[250,453],[264,331],[281,273],[307,236],[344,173],[401,139],[455,115]],34),
+  spline([[247,450],[224,356],[195,303],[168,284],[126,264],[85,268],[53,289],[44,315]],30),
+  spline([[251,454],[270,396],[284,350],[298,315],[314,298]],14)
 ];
-const stems=fronds.map(c=>stations(c,14));
-const clusters=[{stem:4,root:[289,126],tip:[338,79]}];
+const clusters=[{stem:3,root:stems[3].at(-1),tip:[330,319]}];
 
-function rachis(b,c,w){
-  const [x,y,u,v,a,h,m,n]=c;
-  b.group('Lay down the central rib',.35,()=>{
-    b.wash('M'+[x-w,y]+' C'+[u-w,v,a-w*.37,h,m,n]+' C'+[a+w*.52,h,u+w,v,x+w,y]+'Z','moss',.89,1.05);
-    b.stroke(c,w,'coal',.69,.69);
-    b.stroke([x-2,y,u-3,v,a-2,h,m,n],1.5,'sage',.91,.21);
-  });
-}
-// Cut a serrated pinna around its midrib, each lobe tapering as the rib narrows.
-function pinna(b,root,tip,w,bow,color,alpha,fertile){
-  const p=axis(root,tip);
-  const q=(t,h=0)=>p(t,bow*Math.sin(t*Math.PI)+h*w*(1-t*t));
-  let shape='M'+root;
-  for(let i=0;i<6;i++){
-    const t=i*.143;
-    shape+=' Q'+[...q(t+.075,-.75),...q(t+.18,-.64)]+' L'+q(t+.143,-.36);
-  }
-  shape+=' L'+tip;
-  for(let i=5;i>=0;i--){
-    const t=i*.143;
-    shape+=' L'+q(t+.18,.69)+' Q'+[...q(t+.066,.7),...q(t,i?.37:0)];
-  }
-  shape+='Z';
-  b.wash(shape,color,alpha,.89);
-  b.stroke([...root,...p(.34,bow*1.27),...p(.66,bow*1.28),...tip],w*.14,'sage',alpha,.14);
-  b.stroke([...root,...p(.24,bow-w*.52),...p(.61,bow*1.3-w*.26),...tip],w*.42,'coal',alpha*.54,.59);
-  if(fertile)for(let i=1;i<6;i++){
-    const t=.109*i;
-    b.dot(...q(t,.3),w*(1-t)*.1,w*.078,'rust',.83);
-    b.dot(...q(t+.043,-.3),w*(1-t)*.12,w*.078,'amber',.91);
-  }
-}
-function frond(b,i,n,length,color,alpha){
-  const curve=fronds[i],dir=i%2?1:-1;
-  rachis(b,curve,i<2?6:4);
-  for(let j=0;j<n;j++){
-    b.group('Work outwards in paired pinnae',.24,()=>{
-      for(const sign of [-1,1]){
-        const t=.17+.78*(j+(sign>0?.34:0))/n;
-        const root=point(curve,t),ahead=point(curve,t+.01);
-        const a=Math.atan2(ahead[1]-root[1],ahead[0]-root[0])+sign*(1.27-.67*t+.13*b.r());
-        const l=length*(.84+.23*b.r())*(.21+.79*Math.sin((t*.99+.037)*Math.PI));
-        const tip=[root[0]+Math.cos(a)*l,root[1]+Math.sin(a)*l];
-        pinna(b,root,tip,length*.192*(1-.61*t*t),-sign*l*.108,
-          sign===dir?color:(j%3?'moss':color),alpha*(.87+.13*b.r()),i===1&&sign>0&&j%3===0);
-      }
-    });
-  }
-  pinna(b,point(curve,.9),curve.slice(-2),length*.14,dir*4,color,alpha,false);
-}
-function stem(b){
-  rachis(b,fronds[4],5);
-  for(let j=0;j<7;j++){
-    const root=point(fronds[4],.46+j*.073),s=j%2?-1:1;
-    pinna(b,root,[root[0]+s*(18+b.r()*12)+5,root[1]-34],11,s*4,'moss',.94,false);
-  }
-}
-function crozier(b){
-  const whorl='M284 128 C300 82 347 63 373 93 C403 124 368 174 336 147 C318 131 336 105 352 116 Q366 126 350 134 Q346 121 342 132 C346 147 375 132 362 108 C340 80 307 109 293 132Z';
-  b.wash(whorl,'moss',.94,1.23);
-  b.clip(whorl,()=>{
-    b.stroke([289,129,324,54,390,86,377,124],11,'jade',.96,.78);
-    b.stroke([385,120,376,167,322,152,341,116],10,'coal',.67,.72);
-    b.stroke([292,129,312,96,345,64,378,108],4,'sage',.98);
-  });
-  b.group('Unroll the young fiddlehead',.42,()=>{
-    for(const c of [[289,128,320,66,365,80,375,108],[375,108,390,151,337,163,334,131]]){
-      for(let j=0;j<11;j++){
-        const root=point(c,j/11),d=point(c,j/11+.01);
-        const a=Math.atan2(d[1]-root[1],d[0]-root[0]);
-        const tip=[root[0]+19*Math.sin(a),root[1]-19*Math.cos(a)];
-        b.leaf(...root,...tip,7,j%2?'jade':'sage',.87,7);
-        b.dot(...root,2.8,1.34,'gold',.82,a);
+// Turn each pinna around its station on the rachis. Even towards the
+// narrow tips the inner and outer banks keep their distinct rhythms.
+const fans=[
+  [[20,124,223,268,213],[22,121,180,265,184],[24,137,135,266,151],[26,158,102,263,125],
+    [28,177,73,269,103],[30,202,57,285,81],[31,224,44,289,67],[32,246,32,293,54],
+    [33,265,28,299,43],[34,283,22,309,40]],
+  [[16,237,266,305,279],[18,234,236,350,281],[20,262,213,375,254],[22,268,178,388,225],
+    [24,297,158,393,201],[26,330,146,407,178],[28,356,122,417,156],[30,394,118,434,145],
+    [32,422,112,444,133]],
+  [[11,177,374,232,319],[13,158,353,225,301],[15,145,325,206,287],[17,127,299,177,262],
+    [19,114,293,147,240],[21,101,289,124,237],[23,93,289,91,245],[25,68,291,74,252],
+    [27,57,300,46,280]]
+];
+function pinna(b,root,tip,side,size,shade){
+  const p=axis(root,tip),w=side*size;
+  const c=[...root,...p(.29,-w*.35),...p(.62,-w*.32),...tip];
+  const length=Math.hypot(root[0]-tip[0],root[1]-tip[1]);
+  const n=Math.max(2,Math.floor(length/8.34));
+  b.group('Divide one pinna into paired leaflets',.31,()=>{
+    b.stroke(c,.96+.077*size,'olive',.86,.36);
+    for(let i=0;i<n;i++){
+      const t=(i+.43)/(n+.31);
+      for(const s of [-1,1]){
+        const start=point(c,t+s*.019);
+        const v=Math.min(.99,t+.18);
+        const [x,y]=start,[u,z]=point(c,v);
+        const h=(1-.61*t*t)*(.8+.32*b.r())*size;
+        const a=Math.atan2(z-y,u-x)+s*(.97-.42*t+b.r()*.29);
+        const f=frame(x,y,a,h*.07);
+        // A rounded, slightly toothed blade with a single shadow at its foot.
+        const d=f.path('M0 0 Q3 -5 7 -4 L9 -5 Q13 -4 15 -3 Q20 -3 19 0 Q18 4 14 4 L12 5 Q8 4 6 4 Q2 3 0 0Z');
+        const hue=i%4===3?'olive':s===side?'lichen':'moss';
+        b.wash(d,flow(x,y,...f.at(19,0),'olive',hue,i%2?'willow':'lichen'),
+          shade*(.76+.24*b.r()),.45);
+        if(h>8){
+          b.stroke(f.curve(0,0,4,1,9,-1,17,0),.96,'olive',.47*shade,.29);
+          if(i===2||i===4){
+            b.lobe(...f.at(13,2),1.46,.93,a,'gold',.52*shade,.26);
+            b.dot(...f.at(9,2),.74,.65,'bark',shade*.48,a);
+          }
+        }
       }
     }
-    dew(b,[364,95],4);
+    const start=point(c,.81);
+    b.lobe(...point(c,.917),length*.112,size*.227,Math.atan2(tip[1]-start[1],tip[0]-start[0]),'olive',shade*.83,.18);
+  },'stagger',t=>point(c,t));
+}
+function frond(b,index,shade){
+  const line=stems[index],last=line.length-1;
+  stalk(b,line,2.89,1.04,'olive','bark',.83);
+  for(const [j,x,y,u,v] of fans[index]){
+    for(const [tip,s] of [[[x,y],-1],[[u,v],1]]){
+      const root=line[j],length=Math.hypot(tip[0]-root[0],tip[1]-root[1]);
+      const size=Math.min(12,.123*length+5.1);
+      pinna(b,root,tip,s,size,shade);
+    }
+  }
+  pinna(b,line[last-2],line[last],-1,6.2,shade);
+}
+function stem(b){
+  const line=stems[3];
+  stalk(b,line,3.21,2.79,'olive','bark',.91);
+  b.group('Draw scales along the unfurling crook',.37,()=>{
+    for(let i=1;i<line.length;i++){
+      const [x,y]=line[i],s=i%2?1:-1;
+      const f=frame(x,y,s*.7,1);
+      b.stroke(f.curve(0,1,-2,-4,2,-9,1,-12),2.7,'warm',.73,.71);
+      b.stroke(f.curve(0,0,1,-4,-1,-6,-6,-14),1.37,'buff',.96);
+    }
+    for(let i=0;i<34;i++){
+      const x=238+23*b.r(),y=439+28*b.r(),d=(b.r()-.5)*36;
+      b.stroke([x,y,x,y-3,x+d*.63,y-14,x+d,y-14-25*b.r()],.74+1.52*b.r(),
+        i%3?'warm':'buff',.77,.81);
+    }
+  });
+  stain(b,249,446,8,15,.13,['bark','warm'],.44);
+}
+function crozier(b){
+  const a0=-2.01,r0=24,root=clusters[0].root;
+  const x=root[0]-Math.cos(a0)*r0,y=root[1]-Math.sin(a0)*r0;
+  const spiral=Array.from({length:45},(_,i)=>{
+    const a=a0+i*.196,r=r0-i*.457;
+    return [x+r*Math.cos(a),y+r*Math.sin(a)];
+  });
+  const coil=ribbon(spiral,t=>2.91+2.6*t);
+  b.group('Unroll the fiddlehead',.62,()=>{
+    b.wash(coil.shape(),flow(...root,x,y,'warm','olive','moss'),.91,.76);
+    b.wash(coil.shape(-.29,.28),'straw',.61,.62);
+  },'stagger',t=>spiral[Math.round(t*(spiral.length-1))]);
+  b.group('Touch scales around the spiral',.41,()=>{
+    for(let i=1;i<spiral.length-2;i++){
+      const [u,v]=spiral[i],f=frame(u,v,a0+i*.196);
+      const length=5+5*b.r();
+      b.stroke(f.curve(1,0,4,1,5,-2,length,-3),1.29,i%3?'olive':'buff',.84,.51);
+      b.lobe(...f.at(2.8,1),3,2.36,i*.19,'olive',.68,.22);
+    }
+    b.lobe(x,y,4.86,4.31,0,'warm',.82,.42);
+    b.dot(x-1,y-1,1.54,1.5,'buff',.92);
   });
 }
+
 LivingInk.registerSubject({
   id:'fern',name:'Wood Fern',kind:'flora',archetype:'cantileverSway',group:'Sway Stems',
-  summary:'A coiled fiddlehead above arching fronds with copper spore clusters',
-  spec:{center:[249,254],stems,clusters,flexibility:.39,anchors:{
-    perch:[336,79,'cluster0'],perch0:[...stems[0][12],'stem0'],perch1:[...stems[1][12],'stem1']
+  summary:'Three divided fronds, copper spores and a tightly coiled fiddlehead',
+  spec:{center:[249,254],stems,clusters,flexibility:.34,anchors:{
+    perch:[...clusters[0].tip,'cluster0'],perch0:[...stems[0].at(-1),'stem0'],perch1:[...stems[1].at(-1),'stem1']
   }},
-  labels:{stem0:'Arch in deep jade',stem1:'Frond with spore clusters',stem2:'Low left frond',
-    stem3:'Lower leaflets',stem4:'Tender stem',cluster0:'Unrolling crozier'},
-  layers:{stem0:b=>frond(b,0,16,79,'jade',.93),stem1:b=>frond(b,1,13,65,'moss',.87),
-    stem4:stem,cluster0:crozier,stem2:b=>frond(b,2,10,48,'jade',.78),stem3:b=>frond(b,3,9,45,'jade',.91)}
+  labels:{stem0:'High frond',stem1:'Frond with spore clusters',stem2:'Opening left',
+    stem3:'The scaly stem',cluster0:'Unrolling crozier'},
+  layers:{stem2:b=>frond(b,2,.63),stem1:b=>frond(b,1,.68),stem0:b=>frond(b,0,.73),stem3:stem,cluster0:crozier}
 });

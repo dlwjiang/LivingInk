@@ -1,89 +1,69 @@
 import { LivingInk } from '../../core/registry.js';
 import { spline } from '../../core/math.js';
-import { bloom, eye, strokes } from '../marks.js';
+import { flow, pool, lines, stains } from '../watercolor.js';
 
-const spine=spline([[427,119],[370,156],[301,203],[231,233],[151,261],[103,320],[91,401]],9);
+const spine=spline([[425,96],[371,125],[307,177],[229,250],[139,305],[83,364],[78,407],[89,427]],12);
 
 function body(b){
-  const membrane='M349 187 C291 260 188 254 143 315 Q110 351 91 401 C76 328 86 249 169 216 C222 194 269 218 324 163Z';
-  b.wash(membrane,'ice',.26,1.25);
+  // Both lobes are almost unpainted. The muscle that runs between them
+  // fades from charcoal into the transparent whip at the tip.
+  const membrane='M306 152 C279 180 201 196 146 257 C85 322 57 375 89 427 C55 367 129 332 205 306 Q267 290 296 222 L327 185Z';
+  b.wash(membrane,flow(277,170,120,357,'stone','mist','pearl','dove'),.54,.64);
   b.clip(membrane,()=>{
-    b.wash('M88 407 Q88 291 176 251 Q241 227 304 197 L312 149 71 192Z','slate',.21);
-    bloom(b,193,232,54,14,-.31,'warm',.38);
-    // A row of shallow chevrons tapers with the muscle of the tail.
-    const axis=spline([[310,200],[248,224],[164,252],[116,290],[97,349],[91,400]],22);
-    b.group('Taper the tail muscle',.5,()=>{
-      for(let i=1;i<axis.length-1;i++){
-        const [x,y]=axis[i],[u,v]=axis[i+1];
-        const d=Math.hypot(u-x,v-y),w=1-i/axis.length;
-        const p=(t,h)=>[x+((u-x)*t-(v-y)*h)/d,y+((v-y)*t+(u-x)*h)/d];
-        for(const side of [-1,1]){
-          b.stroke([x,y,...p(9,side*w*16),...p(-5,side*w*33),...p(12,side*w*53)],
-            1.7+b.r(),side>0?'slate':'teal',.32,.17);
-          b.stroke([...p(2,0),...p(12,side*w*16),...p(-2,side*w*33),...p(15,side*w*53)],
-            2.2,'snow',.76,.24);
-          if(i%3===0)b.stroke([...p(5,side*23*w),...p(18,side*31*w),...p(12,side*w*38),...p(26,side*w*51)],
-            1.1,'rust',.55,.21);
-          const r=.51+1.2*b.r();
-          b.dot(...p(b.r()*12,side*(7+34*b.r())*w),r,r*.83,'bark',.57);
-        }
+    stains(b,[[246,226,67,21,-.71,['ash','mist','pearl'],.44],[191,289,72,22,-.4,['mist','flax','paper'],.51,18],
+      [122,308,37,13,-.97,['dove','paper'],.39],[282,208,31,21,-.93,['smoke','ash'],.57]]);
+    b.wash('M65 366 Q92 320 158 272 Q239 211 313 176 Q267 251 178 298 Q125 325 65 397Z',
+      flow(297,205,122,322,['paper',.08],'rice','pearl'),.63);
+    b.group('Dry flecks in the membrane',.36,()=>{
+      for(let i=0;i<64;i++){
+        const x=94+210*b.r(),y=355-.73*(x-90)+(b.r()-.5)*80;
+        b.lobe(x,y,2+7*b.r(),1+4*b.r(),-.48,b.r()<.54?'rice':'ash',.09+.25*b.r(),.54);
       }
     });
   });
-  strokes(b,[
-    [3,'warm',.69,94,376,68,225,171,194,260,207],
-    [2,'slate',.68,296,234,205,266,151,269,94,393],
-    [9,'snow',.61,128,249,161,211,220,211,265,203],
-    [23,'coal',.75,316,196,219,247,94,233,91,400],
-    [9,'ink',.84,282,216,204,246,105,244,92,391],
-    [3,'snow',.62,247,231,166,250,119,267,98,345]
-  ]);
-  const drop='M429 117 C455 159 407 210 352 212 Q307 214 237 237 Q280 206 299 161 C325 98 397 70 429 117Z';
-  b.wash(drop,'warm',.93,1.3);
-  b.clip(drop,()=>{
-    b.wash('M226 240 C307 185 290 121 370 93 L447 83 443 182 Q386 226 332 202Z','coal',.95);
-    bloom(b,384,150,55,55,-.7,'ink',1);
-    bloom(b,318,184,36,18,-.6,'ink',.82);
-    b.lobe(369,136,41,18,-.55,'slate',.24);
-    // The underside catches a little olive reflected light. Keep the
-    // centre of the head as a single dense pool of lampblack.
-    bloom(b,364,188,49,19,-.42,'moss',.42);
-    b.wash('M322 127 Q333 152 356 163 C374 178 390 186 413 178 Q355 221 320 207 Q355 178 322 127Z','ink',.79);
-    b.group('Fleck the flanks',.35,()=>{
-      for(const side of [-1,1]){
-        for(let j=0;j<31;j++){
-          const h=(22+26*b.r())*side,t=142*b.r();
-          const x=286+.84*t-.54*h,y=211-.54*t-.84*h;
-          b.dot(x,y,.72+b.r()*2.4,.61+b.r(),j%3?'buff':'sage',.26+.43*b.r(),-.47);
-        }
+  lines(b,[[1.4,'smoke',.3,82,405,52,334,160,224,222,203],
+    [1.7,'ash',.32,185,226,232,189,281,188,310,143],
+    [1.5,'ash',.31,108,356,162,289,243,321,287,241],
+    [2.1,'warm',.25,225,300,278,281,291,212,316,192]]);
+  b.lobe(372,88,11,8,-.39,'warm',.82,.18);
+  const mantle='M268 176 C267 132 344 72 403 82 Q445 83 420 130 Q397 192 332 201 L309 201 L277 231Z';
+  b.wash(mantle,flow(310,106,379,191,'ash','warm','ash','flax'),.95,.75);
+  b.clip(mantle,()=>{
+    stains(b,[[353,120,69,19,-.59,['coal','ash','warm'],.91,24],
+      [329,153,61,23,-.63,['ink','warm','coal'],.93,27],[391,106,37,21,-.34,['coal','bark','warm'],.86],
+      [375,164,52,12,-.59,['warm','stone','mist'],.68,18],[337,191,34,13,-.35,['flax','pearl','mist'],.72],[371,174,18,12,-.5,['warm','buff','ash'],.47]]);
+    b.wash('M279 196 Q292 147 313 147 L307 137 Q347 124 331 109 Q370 98 387 111 L401 126 Q364 140 362 159 L334 153 L300 185Z',
+      pool(339,142,64,'ink','coal',['warm',.09]),.67);
+    b.group('Granulation at the waterline',.47,()=>{
+      for(let j=0;j<117;j++){
+        const x=269+b.r()*161,y=85+b.r()*113;
+        const light=(y-134)*.76+(x-352)*.57>24;
+        b.lobe(x,y,1+6*b.r(),1+4*b.r(),-.63,light?j%3?'mist':'warm':j%2?'coal':'ash',.12+.37*b.r(),.51);
       }
-      b.stroke([292,206,315,171,327,154,337,116],3,'sage',.57,.69);
-      b.stroke([310,211,355,190,402,188,428,163],3,'gold',.71,.89);
     });
-    b.lobe(388,125,16,5,-.47,'slate',.71,.14);
-    b.dot(392,120,6,2,'mist',.65,-.65);
-    b.dot(404,110,3.3,1.8,'sage',.93,-.77);
-    b.dot(424,137,3.1,1.85,'sage',.89,-.94);
-    b.dot(404,110,2,1.1,'ink',1,-.77);
-    b.dot(424,137,2,1.2,'ink',1,-.94);
+    lines(b,[[5,'mist',.25,275,159,299,117,366,86,391,84],
+      [7,'paper',.34,306,185,325,211,380,173,406,144],[4,'coal',.49,307,180,352,164,367,153,380,128]]);
   });
-  strokes(b,[
-    [6,'ink',.97,421,105,468,168,389,217,332,209],
-    [7,'ink',.78,405,96,354,83,307,138,293,183],
-    [10,'snow',.46,329,137,342,115,372,104,391,108],
-    [3,'snow',.87,344,119,355,111,367,108,373,108],
-    [3,'buff',.64,311,202,351,204,378,207,395,190]
-  ]);
-  b.dot(382,102,10.3,8.6,'gold',.94,-.26);
-  b.dot(425,164,11.6,10,'gold',.97,-1.1);
-  b.stroke([406,105,424,108,434,122,435,142],2.4,'warm',.98,.21);
-  eye(b,382,102,6.2,-.26);
-  eye(b,425,164,7.2,-1.1);
+  b.wash('M333 139 Q252 221 186 260 Q45 348 87 426 C64 386 106 326 190 273 Q250 232 305 191 Q328 169 347 156Z',
+    flow(323,163,84,396,'coal','smoke','mist'),.81);
+  lines(b,[[12,flow(328,156,186,267,'coal',['ash',.24]),.92,340,144,303,193,239,239,191,266],
+    [2.7,'warm',.58,333,139,264,216,192,252,135,296],
+    [2.8,'warm',.59,286,205,231,250,160,282,107,339],
+    [2.4,'pearl',.61,320,138,300,162,272,192,232,217],
+    [1.8,'ash',.66,187,262,94,322,58,364,89,427],
+    [2.3,'warm',.69,325,202,392,204,431,120,431,103]]);
+  stains(b,[[324,169,30,14,-.68,['coal','ink','warm'],.73],[287,193,17,9,-.57,['ash','stone','warm'],.62],
+    [383,127,24,16,-.41,['warm','coal','ink'],.63],[342,178,14,8,-.32,['stone','warm'],.63]]);
+  const black=b.opts.dark?'paper':'ink';
+  b.dot(400,110,17,16,pool(401,109,17,black,b.opts.dark?'snow':'coal',['warm',.12]),.96);
+  b.dot(400,110,9.8,9.1,'mist',.79,-.52);
+  b.dot(400,110,8.1,7.6,black,1,-.48);
+  b.dot(403,107,2.1,1.4,b.opts.dark?'ink':'snow',.93,.22);
 }
 
 LivingInk.registerSubject({
-  id:'tadpole', name:'Ink Tadpole', kind:'fauna', archetype:'spineWave', group:'Swimmers',
-  summary:'An ink-drop swimmer with amber eyes and a translucent, silver-veined tail',
-  spec:{center:spine[3],heading:-.58,spine,anchorIdx:3,eye:[425,164],anchors:{tail:[91,401,'body']}},
-  labels:{body:'Ribbon fin, ink drop and eyes'}, layers:{body}
+  id:'tadpole',name:'Ink Tadpole',kind:'fauna',archetype:'spineWave',group:'Swimmers',
+  summary:'Mottled ink-drop swimmer with a translucent tail and a single dark axial stroke',
+  spec:{center:[252,243],heading:-.57,spine,anchorIdx:4,eye:[400,110],anchors:{tail:[89,427,'body']}},
+  labels:{body:'Ribbon fin, ink drop and eye'},layers:{body}
 });

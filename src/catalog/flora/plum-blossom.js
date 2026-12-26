@@ -1,150 +1,137 @@
 import { LivingInk } from '../../core/registry.js';
-import { bloom, strokes } from '../marks.js';
+import { flow, lines, pool, stain } from '../watercolor.js';
 import { axis } from './botanical.js';
+import { wood } from './wood.js';
 
 const stems=[
-  [[47,448],[112,361],[176,335],[215,278],[300,250],[341,190],[404,163],[457,111]],
-  [[113,361],[139,274],[131,223],[177,158],[185,104],[229,51]]
+  [[30,463],[63,425],[94,393],[137,380],[163,362],[180,318],[202,307],[232,315],
+    [245,293],[263,277],[277,237],[322,190],[340,171],[376,150],[421,123],[468,73],[482,59]],
+  [[180,318],[171,285],[142,253],[148,221],[138,167]],
+  [[263,277],[305,261],[322,253],[355,261],[420,251]],
+  [[336,176],[347,135],[354,94],[368,30]]
 ];
 const clusters=[
-  {stem:1,root:[177,158],tip:[156,134]},
-  {stem:1,root:[185,104],tip:[214,89]},
-  {stem:0,root:[300,250],tip:[325,268]},
-  {stem:0,root:[404,163],tip:[402,137]}
+  {stem:1,root:[171,285],tip:[169,276]},
+  {stem:0,root:[277,237],tip:[268,203]},
+  {stem:3,root:[349,130],tip:[337,112]},
+  {stem:0,root:[356,162],tip:[368,153]}
 ];
 
-function bark(b,path,grain,knots){
-  b.wash(path,'bark',.87,1.1);
-  b.clip(path,()=>{
-    strokes(b,grain);
-    for(const [x,y,r] of knots){
-      b.group('Split the grain around a knot',.29,()=>{
-        for(let i=0;i<18;i++){
-          const t=(b.r()-.5)*r*2.4,d=b.r()*r;
-          b.stroke([x-r-d,y+r+t,x-.44*r,y+t,x,y+.6*t,x+2*r,y-r+t],
-            1+b.r()*3,i%3?'ink':'buff',.67,.94);
+function bud(b,x,y,r,angle){
+  const q=[x+Math.cos(angle)*r,y+Math.sin(angle)*r],p=axis([x,y],q);
+  const cup='M'+p(-.72,-.88*r)+' Q'+[...p(-1.9),...p(-.68,.86*r)]+
+    ' Q'+[...p(-.29,.51*r),...p(-.21,.02*r)]+' Q'+[...p(-.81,-.19*r),...p(-.72,-.88*r)]+'Z';
+  b.group('Cup a blush bud in its calyx',.21,()=>{
+    b.lobe(x,y,r*1.09,r,angle,flow(...p(-1),...p(1),'wine','blossom','petal'),.89,.13);
+    b.lobe(...p(.27,-r*.19),r*.64,r*.71,angle,'petal',.72,.21);
+    b.lobe(...p(.59,-r*.42),r*.34,r*.23,angle,'rice',.41,.17);
+    b.wash(cup,'sepia',.87,.74);
+    b.lobe(...p(-.87),r*.42,r*.32,angle,'coal',.81,.31);
+    b.stroke([...p(-.8),...p(-.14,-r*.39),...p(.04,r*.21),...p(.5)],r*.15,'blossom',.93,.6);
+    b.dot(...p(-.58,r*.31),r*.15,r*.1,'gold',.98,angle);
+  });
+}
+
+function flower(b,x,y,r,phase,tilt){
+  b.lobe(x,y,r*.35,r*.31,phase,'blossom',.67);
+  const small=r<31;
+  for(const i of [4,0,1,3,2]){
+    const a=phase+i*Math.PI*.4+.12*(b.r()-.5);
+    const l=r*(.91+.16*b.r());
+    const tip=[x+l*Math.cos(a),y+l*Math.sin(a)*tilt];
+    const p=axis([x,y],tip),w=r*(.41+.069*b.r())*(1+.41*(tilt-1)*Math.abs(Math.cos(a)));
+    const shape='M'+p(-.06)+' C'+[...p(.16,-.46*w),...p(.38,-.96*w),...p(.62,-.92*w)]+
+      ' C'+[...p(.81,-w),...p(1.06,-.46*w),...p(.99,-.2*w)]+
+      ' Q'+[...p(1,-.09*w),...p(.94,.015*w)]+
+      ' Q'+[...p(1.03,.08*w),...p(1,.31*w)]+
+      ' C'+[...p(.97,.89*w),...p(.67,1.09*w),...p(.44,.8*w)]+
+      ' Q'+[...p(.27,.71*w),...p(-.06)]+'Z';
+    b.group('Open a notched plum petal',.29,()=>{
+      const col=flow(x,y,...tip,'blossom',['petal',.76,.42],['petal',.46,.73],['blossom',.98]);
+      b.wash(shape,col,small?.95:.83,.85);
+      b.clip(shape,()=>{
+        b.lobe(...p(.68,.1*w),r*.32,w*.84,a,'petal',.49,.22);
+        stain(b,...p(.2,-.11*w),r*.43,w*.52,a,['blossom','carmine','petal'],small?.69:.41,9);
+        stain(b,...p(.8,-.36*w),r*.24,w*.5,a,['blossom','peach'],.38,7);
+        for(let j=0;j<4;j++){
+          const h=(b.r()-.5)*w*1.5,t=.59+.32*b.r();
+          b.stroke([x,y,...p(.32,h*.87),...p(.51,h*.74),...p(t,h)],.58+1.43*b.r(),
+            j%2?'blossom':'rice',.27,.66);
         }
       });
-    }
-    for(const [x,y,r] of knots)bloom(b,x,y,r,r*.74,-.72,'ink',.91);
-  });
-  for(const [x,y,r] of knots){
-    b.group('Moss in the bark',.19,()=>{
-      b.lobe(x,y,r*.6,r*.22,-.69,'coal',.87);
-      for(let j=0;j<12;j++){
-        const t=(b.r()-.5)*r*1.6;
-        b.dot(x+t,y-t*.71-3+b.r()*6,1+b.r()*2,.7+b.r()*1.5,j%4?'moss':'sage',.79,-.4);
-      }
-    });
+      b.stroke([...p(.31,-.72*w),...p(.53,-1.14*w),...p(.87,-w),...p(.99,-.31*w)],
+        1.1,'blossom',.84,.53);
+    },'bloom',()=>p(.52));
   }
+  b.group('Pool carmine at the throat',.19,()=>{
+    b.lobe(x,y,r*.26,r*.23,.37,pool(x,y,r*.35,'wine','blossom'),.89,.5);
+    b.lobe(x,y,r*.13,r*.16,.4,'sepia',.91,.34);
+  });
+  b.group('Scatter pollen on fine filaments',.49,()=>{
+    for(let i=0;i<(small?13:31);i++){
+      const a=i*2.4+phase,d=r*(.19+.39*b.r());
+      const u=x+d*Math.cos(a),v=y+d*Math.sin(a)*tilt-(small?.28*r:.04*r);
+      const p=axis([x,y],[u,v]),h=r*(b.r()-.5)*.15;
+      b.stroke([x,y,...p(.4,h),...p(.72,h),u,v],.55+.72*b.r(),i%4?'carmine':'cream',.94,.36);
+      b.lobe(u,v,(1.38+b.r())*(small?.72:1),1.18,a,i%4?'carmine':'gold',.98,.2);
+      if(i%2)b.dot(u-.55,v-.54,.73,.59,'pollen',.89);
+    }
+    b.lobe(x,y,r*.079,r*.065,.6,'olive',.92,.33);
+    b.dot(x+1,y-1,r*.046,r*.039,'pollen',.92);
+  });
 }
+
 function bough(b){
-  bark(b,'M30 441 L63 408 Q92 350 112 347 L160 331 L181 305 L188 305 L208 268 L269 253 L298 243 L336 185 L399 160 L456 110 L411 166 L347 196 L308 257 L236 280 L218 290 L183 345 L129 368 Q101 377 63 462 L42 470Z',[
-    [35,'coal',.82,30,464,88,401,79,354,174,334],
-    [14,'ink',.85,54,466,94,368,109,369,196,333],
-    [9,'mist',.51,41,442,74,407,90,355,145,344],
-    [15,'coal',.98,149,354,211,303,185,279,256,261],
-    [8,'ink',.84,194,306,211,276,274,273,317,240],
-    [7,'warm',.8,162,334,214,280,194,278,309,247],
-    [10,'ink',.92,291,265,339,209,308,186,410,161]
-  ],[[91,386,20],[175,332,14],[220,276,11],[337,198,8]]);
-  strokes(b,[
-    [5,'ink',.85,37,443,83,397,75,348,147,341],[3,'ink',.93,153,349,202,345,182,282,245,267],
-    [4,'coal',.91,299,250,348,210,311,152,332,112],[2,'ink',.93,325,151,314,131,300,128,294,105],
-    [4,'ink',.89,339,191,389,170,395,187,463,164],[2,'coal',.88,395,164,427,138,453,117,461,90],
-    [5,'coal',.91,173,336,209,326,233,365,289,328],[2,'ink',.88,245,344,269,345,274,354,301,352]
+  wood(b,stems[0],[12,13,12,9,10,8,9,7,5.5,7.5,5.9,7,4.2,4.5,2.7,1.7,.39],.92,true);
+  lines(b,[
+    [7,'coal',.84,75,412,90,371,89,347,104,316],[3,'bark',.9,90,372,95,341,88,341,81,342],
+    [5.7,'coal',.83,126,383,153,414,182,400,236,401],[2.9,'bark',.93,163,403,180,408,173,409,181,418],
+    [3.1,'sepia',.89,173,404,193,406,193,392,200,391],[2.9,'bark',.91,183,403,211,398,217,405,225,407],
+    [3.1,'bark',.82,386,143,401,131,391,129,403,121],[4,'coal',.87,418,123,428,133,427,130,436,132],
+    [2.6,'coal',.84,438,106,445,93,449,99,448,87]
   ]);
-  strokes(b,[
-    [3,'bark',.92,119,359,156,367,177,383,192,414],
-    [2,'coal',.88,167,383,192,383,203,401,230,387],
-    [3,'ink',.89,325,157,351,121,339,98,361,74],
-    [2,'coal',.84,389,175,426,176,421,209,458,222],
-    [2,'warm',.92,255,340,280,318,303,341,318,309]
-  ]);
-  bud(b,294,106,5);bud(b,287,329,6);bud(b,455,165,5);
-  bud(b,229,387,7);bud(b,362,74,5);bud(b,457,222,6);
-  flower(b,191,411,17,.26,true);
-  flower(b,315,311,17,.47,false);
-  flower(b,330,118,15,.91,true);
-}
-function twig(b){
-  bark(b,'M100 364 L133 275 L125 219 L170 156 L182 101 L229 51 L190 108 L182 161 L137 224 L145 278 L121 367Z',[
-    [13,'coal',.94,111,368,154,266,130,273,132,214],
-    [6,'ink',.86,126,237,125,189,181,175,185,110],
-    [5,'mist',.55,138,223,158,177,178,176,183,98]
-  ],[[138,273,11],[173,160,8]]);
-  strokes(b,[
-    [5,'ink',.8,136,268,129,203,93,223,62,163],[2,'coal',.84,91,199,72,201,61,195,45,189],
-    [3,'coal',.9,177,161,183,105,177,99,230,48],[2,'ink',.92,197,90,212,69,241,79,270,63]
-  ]);
-  bud(b,63,164,6);bud(b,230,49,5);bud(b,266,65,6);
-  bud(b,45,189,5);
-  flower(b,100,203,15,.38,false);
-  flower(b,208,75,15,-.75,true);
-}
-function bud(b,x,y,r){
-  b.group('Close the sepals around a bud',.18,()=>{
-    b.lobe(x,y,r,r*1.25,.36,'blossom',.95);
-    b.dot(x-1,y-2,r*.53,r*.68,'petal',.85);
-    b.stroke([x-r,y,x-r,y+r,x+2,y+r*2,x+r,y],r*.86,'rust',.95);
-    b.stroke([x-r,y+r,x+1,y+r,x+2,y+r,x+2,y-1],2.8,'bark',.96);
-    b.dot(x-r*.34,y-r*.63,r*.24,r*.16,b.opts.dark?'ink':'snow',.89,-.5);
-  });
-}
-function flower(b,x,y,r,phase,pale){
-  const foreshorten=.61+.36*b.r();
-  b.lobe(x,y,r*.48,r*.43,phase,'rust',.89);
-  for(let i=0;i<5;i++){
-    const a=phase+i*Math.PI*.4+b.r()*.13,l=r*(.9+.21*b.r());
-    const tip=[x+l*Math.cos(a),y+l*Math.sin(a)*foreshorten];
-    const p=axis([x,y],tip),w=r*(.45+.09*b.r());
-    // Broad curved shoulders and one offset indentation at the outer rim.
-    const path='M'+[x,y]+' C'+[...p(.31,-w),...p(.97,-w*1.61),...p(1,-w*.38)]+
-      ' Q'+[...p(1.04,-w*.09),...p(.94,0)]+
-      ' C'+[...p(1.23,w*.48),...p(.64,w*1.57),...p(.32,w*.63)]+'Z';
-    b.group('Wash a translucent plum petal',.19,()=>{
-      b.wash(path,pale?'petal':'blossom',.86,1.07);
-      b.clip(path,()=>{
-        b.lobe(...p(.7,-w*.26),r*.41,w*.88,a,b.opts.dark?'petal':'snow',pale?.69:.43,.17);
-        b.lobe(...p(.21),r*.27,w*.53,a,'red',.63,.29);
-        for(const s of [-1,1]){
-          b.stroke([x,y,...p(.23,s*w*.23),...p(.46,s*w*.29),...p(.79,s*w*.68)],1.17,'blossom',.61);
-        }
-      });
-    });
+  for(const args of [[82,346,8,-2.39],[101,332,5,-.81],[202,391,9,-.55],
+    [179,417,8,.83],[226,405,6,.25],[402,121,9,-1.37],[435,131,10,.15],[449,85,6,-.81],[471,71,4,-.91]]){
+    bud(b,...args);
   }
-  b.group('A circle of golden pollen',.3,()=>{
-    b.lobe(x,y,r*.26,r*.23,phase,'red',.81);
-    for(let i=0;i<16;i++){
-      const a=i*2.4+phase,l=r*(.21+.37*b.r()),u=x+l*Math.cos(a),v=y+l*Math.sin(a)*foreshorten;
-      b.stroke([x,y,x+1,y-2,u-1,v+2,u,v],1.1,pale?'bark':'buff',.97);
-      b.dot(u,v,1.31,.93,i%4?'amber':'rust',1,a);
-    }
-    b.dot(x,y,r*.092,r*.089,'moss',.92);
-  });
 }
-function spray(b,i,satellite,budPoint,r){
-  const {root:[x,y],tip:[u,v]}=clusters[i];
-  for(const [a,h] of [[u,v],satellite,budPoint]){
-    b.stroke([x,y,x+3,y-6,a,h+9,a,h],3.7,'rust',.97,.53);
-  }
-  bud(b,...budPoint,6);
-  const extra=[x+(i%2?-19:21),y+(i%2?14:-14)];
-  b.stroke([x,y,x+2,y-4,extra[0],extra[1]+6,...extra],3,'bark',.86);
-  bud(b,...extra,7);
-  flower(b,...satellite,r*.74,i*.94,i%2===0);
-  flower(b,u,v,r*1.16,i*1.51,i%2!==0);
+function rising(b){
+  wood(b,stems[1],[5.5,4.3,3.6,3,1.47],.84);
+  lines(b,[
+    [4.3,'coal',.9,145,254,138,235,121,232,121,221],[3.1,'bark',.82,148,220,136,214,154,203,151,195],
+    [3.9,'bark',.85,162,285,143,284,112,281,105,271]
+  ]);
+  bud(b,136,168,6,-1.89);bud(b,153,195,6,-1.35);
+  bud(b,121,221,13,-2.3);bud(b,104,271,13,-2.69);
+}
+function spur(b){
+  wood(b,stems[2],[5.4,4.2,3.7,2.4,.46],.89);
+  lines(b,[
+    [4.3,'coal',.83,315,257,316,254,325,229,332,235],[3,'coal',.81,333,256,357,274,348,273,360,272],
+    [2,'bark',.79,367,260,377,253,375,247,384,248]
+  ]);
+  bud(b,330,234,14,-.78);bud(b,360,273,12,.38);
+  bud(b,383,247,7,-.43);bud(b,413,253,4,.11);
+}
+function crown(b){
+  wood(b,stems[3],[5.5,3.4,2.6,1.24],.91);
+  lines(b,[
+    [3.3,'coal',.92,346,148,344,118,320,112,326,109],
+    [3.1,'bark',.91,353,97,357,89,357,83,370,81],
+    [3,'bark',.91,354,88,356,68,351,69,350,60]
+  ]);
+  bud(b,350,60,6.7,-1.93);bud(b,369,81,7.6,-1.08);bud(b,368,46,4,-1.15);
 }
 
 LivingInk.registerSubject({
   id:'plum-blossom',name:'Plum Blossom',kind:'flora',archetype:'cantileverSway',group:'Sway Stems',
-  summary:'Gnarled ume bough with five-petal wash blooms',
-  spec:{center:[249,253],stems,clusters,flexibility:.12,shedThreshold:.23,anchors:{
-    perch:[264,255,'stem0'],perch0:[361,175,'stem0'],perch1:[147,190,'stem1']
+  summary:'Two open pink flowers, half-open cups and sealed buds on a weathered ume branch',
+  spec:{center:[249,251],stems,parents:{1:0,2:0,3:0},clusters,flexibility:.12,shedThreshold:.23,anchors:{
+    perch:[261,277,'stem0'],perch0:[439,105,'stem0'],perch1:[145,222,'stem1']
   }},
-  labels:{stem0:'Old wood under snow',stem1:'The rising fork',cluster0:'First crimson',
-    cluster1:'Pale flowers at dawn',cluster2:'Ume below the bend',cluster3:'Last frost'},
-  layers:{stem1:twig,stem0:bough,
-    cluster0:b=>spray(b,0,[191,172],[128,158],24),cluster1:b=>spray(b,1,[181,86],[245,104],21),
-    cluster2:b=>spray(b,2,[282,241],[352,248],27),cluster3:b=>spray(b,3,[370,167],[426,112],23)}
+  labels:{stem0:'Old wood',stem1:'The rising fork',stem2:'Low spur',stem3:'Buds at the top',
+    cluster0:'First crimson',cluster1:'Five petals at dawn',cluster2:'A half-open cup',cluster3:'The last flower'},
+  layers:{stem1:rising,stem2:spur,stem0:bough,stem3:crown,
+    cluster2:b=>flower(b,337,112,26,-1.64,.78),cluster3:b=>flower(b,368,153,21,-1.91,.83),
+    cluster0:b=>flower(b,169,276,47,-1.27,.91),cluster1:b=>flower(b,268,203,54,-1.51,.97)}
 });

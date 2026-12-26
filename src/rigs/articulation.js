@@ -1,4 +1,4 @@
-import { bindChain, chainMeta, frames, rotate, skin, Spring } from '../core/math.js';
+import { bindChain, chainMeta, frames, skin, Spring } from '../core/math.js';
 
 // Compile one binding per vertex, then one transform per painted part per frame.
 // Scans without a part mask follow the primary part.
@@ -49,7 +49,11 @@ export function articulated(primary,anchors,chains,solve){
 }
 
 export function pivot(root,live,angle,sx=1,sy=1){
-  return (x,y)=>rotate(live[0]+x-root[0],live[1]+y-root[1],live,angle,sx,sy);
+  const c=Math.cos(angle),s=Math.sin(angle);
+  return (x,y)=>{
+    const u=(x-root[0])*sx,v=(y-root[1])*sy;
+    return [live[0]+c*u-s*v,live[1]+s*u+c*v];
+  };
 }
 
 export function indexed(prefix,lines){

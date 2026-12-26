@@ -1,50 +1,52 @@
 import { spline } from '../core/math.js';
+import { flow, pool } from './watercolor.js';
 
-// Each row of imbricated scales follows the lateral line. Fade out entire
-// sections to leave areas of paper untouched, especially across the belly.
-export function scales(b,axis,depth,n,shade,gleam){
+// A scale catches light on its inner face. Turn each row with the lateral
+// line and let the individual glints die as it rounds the belly.
+export function scales(b,axis,depth,n){
   const path=spline(axis,n*2);
-  for(let row=-2;row<=2;row++){
-    b.group(row?'Glaze broken scales':'Follow the lateral line',.22,()=>{
+  for(let row=2;row>=-3;row--){
+    b.group('Scales across the curved flank',.32,()=>{
       for(let i=1+(row&1);i<path.length-1;i+=2){
-        const t=i/(path.length-1);
-        if(b.r()<.08+Math.abs(row)*.13)continue;
+        const t=i/(path.length-1),w=depth*(1-.46*t);
         const [x,y]=path[i],dx=path[i+1][0]-path[i-1][0],dy=path[i+1][1]-path[i-1][1];
-        const step=Math.hypot(dx,dy),w=depth*(1-.56*t)*(.91+.2*b.r());
-        const lane=(row+(b.r()-.5)*.23)*w;
-        const p=(a,h)=>[x+a*dx-(lane+h*w)*dy/step,y+a*dy+(lane+h*w)*dx/step];
-        const k=(.52+.48*b.r())*(1-.2*Math.abs(row));
-        const hook='M'+p(-.4,-.72)+' C'+p(.72,-.65)+' '+p(.72,.53)+' '+p(-.27,.7)
-          +' Q'+p(.39,.08)+' '+p(-.4,-.72)+'Z';
-        b.wash(hook,shade,.37*k,.41);
-        if(b.r()>.29)b.stroke([...p(-.14,-.63),...p(.61,-.48),...p(.47,.46),...p(-.12,.58)],2.2,gleam,k*.71,.35);
-        if(row===0)b.dot(...p(-.23,.08),1.1,.86,shade,.53,Math.atan2(dy,dx));
+        const angle=Math.atan2(dy,dx),offset=(row+(b.r()-.5)*.18)*w;
+        const u=x-offset*Math.sin(angle),v=y+offset*Math.cos(angle);
+        const k=(.48+.48*b.r())*[.31,.65,.96,.64,.36,.16][row+3];
+        const r=Math.hypot(dx,dy)*(.38+.09*b.r());
+        b.dot(u,v,r*1.1,w*.77,'flint',.58,angle-.18);
+        b.dot(u-.54,v-.48,r,w*.63,flow(u,v-w*.7,u,v+w*.65,'shale','cloud','ice'),k,angle-.18);
+        if(row<1&&b.r()<.68)b.dot(u+.4,v-w*.19,r*.5,w*.16,'pearl',k*.8,angle-.26);
       }
     });
   }
 }
 
-// A loaded fin root gives way to a translucent web. Fork only the outer
-// portion of each ray and allow the reserve to open towards the free edge.
-export function veil(b,[path,root,tips],tone,shadow,density=.74,accent='snow'){
-  b.fin(path,root,tips,tone,density);
+// The web is a single film. A handful of rays carry pigment from the
+// insertion. Fade a ray before it reaches the edge to keep the tip clear.
+export function veil(b,[path,root,tips],tone,shadow,density=.75,accent='mist'){
+  const [x,y]=root;
+  const reach=Math.max(...tips.map(([u,v])=>Math.hypot(u-x,v-y)));
+  const base=pool(x,y,reach,[tone,.75],[accent,.84],[accent,.88],[accent,.68]);
+  b.wash(path,base,density*.9,.68);
   b.clip(path,()=>{
-    b.group('Load the leading edge',.2,()=>{
-      const [x,y]=root,[u,v]=tips[0];
-      b.lobe(x,y,.38*Math.hypot(x-u,y-v),14,Math.atan2(v-y,u-x),shadow,density*.55,.25);
-      for(let j=0;j<tips.length;j++){
-        const [a,c,bend=0]=tips[j],dx=a-x,dy=c-y,len=Math.hypot(dx,dy);
-        const p=(t,h=0)=>{
-          const d=(3*t*(1-t)*bend+h)/len;
-          return [x+dx*t-dy*d,y+dy*t+dx*d];
-        };
-        b.stroke([x,y,...p(.2,bend*.2),...p(.49,bend*.19),...p(.82)],j?3.5:6,shadow,density*.92,.57);
-        for(const d of [-1,1]){
-          const extent=(2+3*b.r())*d;
-          b.stroke([...p(.37),...p(.58,.4*extent),...p(.78,.72*extent),...p(1,extent)],
-            d===1?1.3:2.1,d===1?tone:accent,density*(.58+.36*b.r()),.16);
+    b.lobe(x,y,.23*reach,.17*reach,.5,shadow,density*.24,.4);
+    for(const [i,[u,v,bend=0]] of tips.entries()){
+      const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
+      const p=(t,h)=>[x+dx*t-dy*h/len,y+dy*t+dx*h/len];
+      const spread=i===0?4.4:2.6+1.9*b.r(),alpha=(.71+.47*b.r())*density;
+      const pts=[x,y,...p(.35,bend),...p(.64,bend),u,v];
+      const paint=flow(x,y,u,v,shadow,[shadow,.86],[tone,.62],[tone,.24]);
+      b.group('Sweep a ray into the wet fin',.1,()=>{
+        b.stroke(pts,spread*2,paint,alpha*.29,.48);
+        b.stroke(pts,spread,paint,alpha,.4);
+        b.stroke([x,y,...p(.31,bend+2.6),...p(.65,bend+2.6),u,v],spread*.67,'rice',alpha*.37);
+        if(i===0||b.r()>.57){
+          const t=.76+.24*b.r();
+          b.stroke([...p(.19,bend*.48),...p(.54,bend*.85),...p(.7,bend*.61),...p(t,bend*(1-t)*2)],
+            1.3,tone,alpha*.65,.19);
         }
-      }
-    });
+      },'ray');
+    }
   });
 }

@@ -92,8 +92,7 @@ const MeshRig=(()=>{
   }
   // Cull transparent quads, leaving guard pixels for linear filtering.
   // For flattened scans, also prune tiny disconnected paper-dust islands (<20 quads).
-  function prepare(id,{part,source}){
-    const crop=source._crop||cropFromCanvas(source,8);
+  function prepare(id,{part,source,crop=source._crop||cropFromCanvas(source,8)}){
     const fullW=crop.fullW||source.width,s=fullW/506;
     const {x:cx,y:cy,w:cw,h:ch,pixels:pix}=crop;
     const step=LivingInk.getSubject(id).spec.meshStep??8;
@@ -140,7 +139,7 @@ const MeshRig=(()=>{
     const mat=layerMaterialMeta(part);
     const spec=LivingInk.getSubject(id).spec;
     const twoSided=Boolean((spec.twoSidedWings||spec.aero?.twoSidedWings)&&(part==='wing0'||part==='wing1'));
-    return {source,mesh,mat,twoSided,crop:{x:cx,y:cy,w:cw,h:ch,fullW},texPixels:pix,texW:cw,texH:ch,fullW,vramBytes};
+    return {source,mesh,mat,twoSided,neutral:crop.neutral,crop:{x:cx,y:cy,w:cw,h:ch,fullW},texPixels:pix,texW:cw,texH:ch,fullW,vramBytes};
   }
   // Fast-path: build all layers of a species from a single pre-baked WebP atlas
   // + occupancy bitsets with zero runtime painting or pixel readbacks.
@@ -175,6 +174,11 @@ const MeshRig=(()=>{
         vramBytes:idx===0?atlasBytes:0,
       };
     });
+  }
+  // The drawings live in 506 units. Leave 28 extra units around each
+  // edge of a moving portrait for a fin, tail or bending twig at full reach.
+  function portraitView(w,h=w,dpr=1){
+    return {center:[253,253],x:w/2,y:h/2,c:Math.min(w,h)/562,s:0,dpr};
   }
   function project(view,x,y){
     const fx=view.flip?-1:1;
@@ -719,6 +723,7 @@ const MeshRig=(()=>{
     }
     updateTexture(layer,source){
       layer.source=source;
+      layer.neutral=false;
       layer.pixels=null;
       layer.pixelsSoft=null;
       if(layer.sharedAtlas){
@@ -759,7 +764,19 @@ const MeshRig=(()=>{
       const lifeActive=lifecycle<0.999;
       const lifeMix=lifeActive?smooth(0.15,0.45,fLife):1;
       const lut=this.alphaLut;
+      if(hasColorGrade||hasAlphaMod){
+        for(let ai=0;ai<256;ai++){
+          let a=ai/255;
+          if(hasDens)a=clamp(Math.pow(a,invDens));
+          if(veil>0.001){const sm=smooth(0.02,0.85,a);a*=1+(sm-1)*(veil*0.85);}
+          lut[ai]=a;
+        }
+      }
 
+      // Sumi is neutral before sampling. Keep one pigment channel when
+      // every layer is neutral and there is no per-layer grading.
+      const neutral=!hasColorGrade&&!hasAlphaMod&&layers.every(l=>l.neutral);
+      let minX=w,minY=h,maxX=0,maxY=0;
       for(const l of layers){
         if(l.hidden)continue;
         if(!l.pixels)this.upload(l);
@@ -780,14 +797,6 @@ const MeshRig=(()=>{
         const layerDry=dryBrush*mat.extremity;
         const opGain=op*layerGain;
         const usePerLayerGrade=hasColorGrade||hasAlphaMod||layerGain<0.999;
-        if(usePerLayerGrade){
-          for(let ai=0;ai<256;ai++){
-            let a=ai/255;
-            if(hasDens)a=clamp(Math.pow(a,invDens));
-            if(veil>0.001){const sm=smooth(0.02,0.85,a);a*=1+(sm-1)*(veil*0.85);}
-            lut[ai]=a;
-          }
-        }
         const maxU=tw-1.001,maxV=th-1.001;
         const singleCover=Boolean(l.twoSided||l.mesh?.reversible);
         let cov=null,bL=0,bT=0,bR=0,bB=0;
@@ -817,8 +826,14 @@ const MeshRig=(()=>{
           let ex=bx-x,ey=by-y,fx=cx-x,fy=cy-y,det=ex*fy-ey*fx;
           if(Math.abs(det)<1e-6)continue;
           if(det<0){[b,c]=[c,b];[bx,cx]=[cx,bx];[by,cy]=[cy,by];ex=bx-x;ey=by-y;fx=cx-x;fy=cy-y;det=-det}
-          const left=Math.max(0,Math.floor(Math.min(x,bx,cx))),right=Math.min(w,Math.ceil(Math.max(x,bx,cx)));
-          const top=Math.max(0,Math.floor(Math.min(y,by,cy))),bottom=Math.min(h,Math.ceil(Math.max(y,by,cy)));
+          // Only centres inside the triangle's bounds can pass the edge tests.
+          const left=Math.max(0,Math.ceil(Math.min(x,bx,cx)-.5)),right=Math.min(w,Math.floor(Math.max(x,bx,cx)+.5));
+          const top=Math.max(0,Math.ceil(Math.min(y,by,cy)-.5)),bottom=Math.min(h,Math.floor(Math.max(y,by,cy)+.5));
+          if(left>=right||top>=bottom)continue;
+          if(left<minX)minX=left;
+          if(right>maxX)maxX=right;
+          if(top<minY)minY=top;
+          if(bottom>maxY)maxY=bottom;
           const ab=ey<0||(ey===0&&ex>0),bc=cy<by||(cy===by&&cx>bx),ca=fy>0||(fy===0&&fx<0);
           const du=(uv[b]-uv[a])*tw,dv=(uv[b+1]-uv[a+1])*th,gu=(uv[c]-uv[a])*tw,gv=(uv[c+1]-uv[a+1])*th;
           for(let j=top;j<bottom;j++){
@@ -834,6 +849,16 @@ const MeshRig=(()=>{
               const a255=w00*pix[idx+3]+w10*pix[idx+7]+w01*pix[z+3]+w11*pix[z+7];
               if(a255<0.13)continue;
               const pR=w00*pix[idx]+w10*pix[idx+4]+w01*pix[z]+w11*pix[z+4];
+              if(neutral){
+                if(singleCover){
+                  if(a255>cov[o+3]){cov[o]=pR;cov[o+3]=a255;}
+                }else{
+                  const remain=1-a255/255;
+                  acc[o]=pR+remain*acc[o];
+                  acc[o+3]=a255+remain*acc[o+3];
+                }
+                continue;
+              }
               const pG=w00*pix[idx+1]+w10*pix[idx+5]+w01*pix[z+1]+w11*pix[z+5];
               const pB=w00*pix[idx+2]+w10*pix[idx+6]+w01*pix[z+2]+w11*pix[z+6];
               if(!usePerLayerGrade){
@@ -919,17 +944,37 @@ const MeshRig=(()=>{
         }
       }
       const out=this.frame.data;
-      for(let i=0;i<len;i+=4){
-        const a=acc[i+3];
-        if(a>0.01){
-          const inv=255/a;
-          out[i]=acc[i]*inv;out[i+1]=acc[i+1]*inv;out[i+2]=acc[i+2]*inv;out[i+3]=a;
-        }else{
-          out[i]=0;out[i+1]=0;out[i+2]=0;out[i+3]=0;
+      out.fill(0);
+      for(let row=minY;row<maxY;row++){
+        const end=(row*w+maxX)*4;
+        for(let i=(row*w+minX)*4;i<end;i+=4){
+          const a=acc[i+3];
+          if(a>0.01){
+            const inv=255/a;
+            out[i]=acc[i]*inv;
+            out[i+1]=neutral?out[i]:acc[i+1]*inv;
+            out[i+2]=neutral?out[i]:acc[i+2]*inv;
+            out[i+3]=a;
+          }
         }
       }
       this.ctx.putImageData(this.frame,0,0);
     }
+  }
+  // Topology stays fixed as positions move. A pair of Uint16 indices gives
+  // an exact key, including at the grid's maximum 65,536 vertices.
+  function wireEdges(indices){
+    const seen=new Set(),edges=[];
+    for(let i=0;i<indices.length;i+=3){
+      for(let j=0;j<3;j++){
+        const a=indices[i+j],b=indices[i+(j+1)%3];
+        const key=Math.min(a,b)*65536+Math.max(a,b);
+        if(seen.has(key))continue;
+        seen.add(key);
+        edges.push(a,b);
+      }
+    }
+    return new Uint16Array(edges);
   }
   class Renderer{
     constructor(canvas,forceCPU=false){
@@ -987,9 +1032,11 @@ const MeshRig=(()=>{
       for(const l of this.layers){
         if(l.hidden)continue;
         const {indices,xy}=l.mesh;
-        for(let i=0;i<indices.length;i+=3){
-          const a=indices[i]*2,b=indices[i+1]*2,c=indices[i+2]*2;
-          ctx.moveTo(xy[a],xy[a+1]);ctx.lineTo(xy[b],xy[b+1]);ctx.lineTo(xy[c],xy[c+1]);ctx.closePath();
+        const edges=l.mesh.edges??=wireEdges(indices);
+        for(let i=0;i<edges.length;i+=2){
+          const a=edges[i]*2,b=edges[i+1]*2;
+          ctx.moveTo(xy[a],xy[a+1]);ctx.lineTo(xy[b],xy[b+1]);
+          if(i%256===254){ctx.stroke();ctx.beginPath()}
         }
       }
       ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=1.55*view.dpr;ctx.strokeStyle=dark?'#ff9876':'#bc4226';
@@ -1010,16 +1057,61 @@ const MeshRig=(()=>{
     constructor(canvas,forceCPU=false){
       super(canvas,forceCPU);
       this.cache=new Map();
+      this.retained=new Map();
+      // A context restore invalidates textures for cached actors even if
+      // only one was bound to the renderer when the context was lost.
+      if(this.onLost)this.canvas.addEventListener('repaint',this.onRepaint=()=>{
+        for(const cache of [this.cache,this.retained]){
+          for(const layers of cache.values())for(const layer of layers)layer.gpu=null;
+        }
+      });
+    }
+    layersFor(actor){
+      let layers=this.cache.get(actor);
+      if(!layers){
+        layers=this.retained.get(actor);
+        if(layers)this.retained.delete(actor);
+        else{
+          const art=actor.layers??LivingInk.paint(actor.id,actor.brush);
+          layers=art.map(layer=>prepare(actor.id,layer));
+        }
+        this.cache.set(actor,layers);
+      }
+      return layers;
+    }
+    // Present one portrait at a time on a shared canvas. The caller owns
+    // visibility and removes the actor when its portrait leaves the window.
+    drawOne(actor,style){
+      if(this.lost)return;
+      this.layers=this.layersFor(actor);
+      super.draw(actor.pose,actor.view,style);
+    }
+    // Opt in to a bounded set of warm bindings for scrolling grids. Scenes
+    // that call remove() keep their immediate resource release semantics.
+    suspend(actor,limit){
+      if(!Number.isSafeInteger(limit)||limit<1)return this.remove(actor);
+      const layers=this.cache.get(actor);
+      if(!layers)return;
+      this.cache.delete(actor);
+      if(this.layers===layers)this.layers=[];
+      else this.layers=this.layers.filter(l=>!layers.includes(l));
+      this.retained.set(actor,layers);
+      while(this.retained.size>limit)this.remove(this.retained.keys().next().value);
     }
     remove(actor){
-      const layers=this.cache.get(actor);
+      const layers=this.cache.get(actor)??this.retained.get(actor);
       if(!layers)return;
       for(const l of layers)this.driver.release(l);
       this.cache.delete(actor);
+      this.retained.delete(actor);
       this.layers=this.layers.filter(l=>!layers.includes(l));
     }
     clear(){
-      for(const actor of [...this.cache.keys()])this.remove(actor);
+      for(const cache of [this.cache,this.retained]){
+        for(const layers of cache.values())for(const layer of layers)this.driver.release(layer);
+        cache.clear();
+      }
+      this.layers=[];
     }
     draw(actors,style){
       if(this.lost)return;
@@ -1027,12 +1119,7 @@ const MeshRig=(()=>{
       for(const actor of [...this.cache.keys()])if(!visible.has(actor))this.remove(actor);
       this.layers=[];
       for(const actor of [...actors].sort((a,b)=>a.z-b.z)){
-        let layers=this.cache.get(actor);
-        if(!layers){
-          const art=actor.layers??LivingInk.paint(actor.id,actor.brush);
-          layers=art.map(layer=>prepare(actor.id,layer));
-          this.cache.set(actor,layers);
-        }
+        const layers=this.layersFor(actor);
         for(const layer of layers)move(layer,actor.pose,actor.view);
         this.layers.push(...layers);
       }
@@ -1049,11 +1136,12 @@ const MeshRig=(()=>{
       this.layers=saved;
     }
     dispose(){
-      this.cache.clear();
+      if(this.onLost)this.canvas.removeEventListener('repaint',this.onRepaint);
+      this.clear();
       super.dispose();
     }
   }
-  return {Renderer,SceneRenderer,GPU,Software,prepare,prepareFromBaked,move,pigment,project};
+  return {Renderer,SceneRenderer,GPU,Software,prepare,prepareFromBaked,move,pigment,project,portraitView};
 })();
 
 export { MeshRig };

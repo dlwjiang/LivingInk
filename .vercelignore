@@ -1,0 +1,12 @@
+audit/
+previews/
+references/flight-sheets/
+references/reference-sheet.png
+site/
+test/
+audit-rig.mjs
+bake.mjs
+dev.mjs
+verify.mjs
+ARCHITECTURE.md
+README.md

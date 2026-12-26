@@ -1,107 +1,119 @@
 import { LivingInk } from '../../core/registry.js';
-import { strokes } from '../marks.js';
-import { axis } from './botanical.js';
+import { flow, stain } from '../watercolor.js';
+import { axis, frame } from './botanical.js';
+import { wood } from './wood.js';
 
-const branch=[[453,57],[386,107],[349,172],[269,199],[213,255],[143,272],[82,335]];
-const clusters=[
-  {root:branch[5],tip:[115,365]},
-  {root:branch[4],tip:[252,369]},
-  {root:branch[3],tip:[126,177]},
-  {root:branch[2],tip:[397,260]},
-  {root:branch[1],tip:[282,90]}
+const {at}=frame(8,29,0,1.19,1.22);
+const stems=[
+  [[400,18],[370,47],[358,73],[323,102],[288,133],[249,153],[216,181],[184,203],[162,209],[138,231],[117,263]],
+  [[370,47],[347,56],[323,60],[294,54]],
+  [[323,102],[298,116],[269,117],[246,116]]
+].map(line=>line.map(p=>at(...p)));
+
+// Distinct projections for each set of seven lobes. A tiny basal lobe can
+// disappear almost entirely behind its neighbour when the leaf turns.
+const leaves=[
+  [0,10,112,280,11,'clay',.73,[[124,271],[143,291],[131,327],[76,346],[53,312],[82,284],[78,273]]],
+  [0,7,166,238,14,'sienna',.85,[[198,227],[217,257],[202,302],[137,309],[103,268],[126,230],[148,223]]],
+  [0,8,117,211,13,'poppy',.88,[[129,213],[140,231],[108,268],[43,280],[30,229],[66,183],[99,191]]],
+  [0,5,261,167,13,'clay',.83,[[285,155],[308,176],[306,219],[258,244],[216,216],[211,169],[234,151]]],
+  [0,2,340,105,10,'clay',.84,[[357,99],[377,106],[385,143],[340,163],[308,139],[320,109],[333,102]]],
+  [1,1,317,70,9,'clay',.54,[[325,58],[342,82],[324,108],[272,115],[270,79],[298,60],[308,63]]],
+  [1,2,282,52,11,'sienna',.85,[[289,34],[299,68],[265,96],[223,100],[186,78],[214,28],[272,15]]],
+  [0,4,187,143,14,'poppy',.86,[[205,131],[230,158],[215,196],[166,207],[123,193],[110,144],[165,122]]],
+  [2,3,222,121,11,'sienna',.84,[[255,142],[234,150],[222,165],[215,198],[156,139],[145,109],[199,90]]]
 ];
-function wood(b){
-  b.wash('M466 64 L401 114 Q384 130 354 178 L272 205 L216 259 L145 275 L79 341 L141 267 L210 250 L265 193 L342 165 L379 96 L444 41Z','bark',.91,1.16);
-  strokes(b,[
-    [15,'coal',.92,465,58,377,93,408,173,286,200],
-    [8,'warm',.9,435,51,349,123,389,153,319,177],
-    [7,'ink',.93,363,163,271,198,273,191,209,259],
-    [5,'coal',.93,263,201,184,280,233,231,131,277],
-    [4,'bark',.91,146,268,107,312,79,294,43,341],
-    [4,'coal',.89,342,174,373,174,387,132,450,129],
-    [2,'ink',.93,420,134,433,132,451,137,471,122]
-  ]);
-  b.group('Freckle the bark',.25,()=>{
-    for(const [x,y] of branch.slice(1,-1)){
-      b.lobe(x,y,7,4,-.66,'ink',.75);
-      for(let i=0;i<8;i++)b.dot(x-8+15*b.r(),y-3+6*b.r(),1+2*b.r(),.9,i%3?'stone':'moss',.8,-.68);
+const clusters=leaves.map(([stem,j,,,,,,tips])=>({stem,root:stems[stem][j],tip:at(...tips[3])}));
+
+function lobe(b,base,tip,w,bend){
+  const p=axis(base,tip),r=b.r()*.14;
+  const at=(t,h)=>p(t,h*w+bend*Math.sin(Math.PI*t));
+  const side=s=>{
+    const edge=[at(.117,s*.31)];
+    for(let j=0;j<6;j++){
+      const t=.18+j*.114+b.r()*.029;
+      const h=s*(1-(t-.445-r)**2*3.7)*(1.15-.63*t)*(.91+.115*b.r());
+      edge.push(at(t,h),at(t+.052,h*1.005),at(t+.037,h*.846));
     }
-  });
+    edge.push(at(.925,.107*s));
+    return edge;
+  };
+  const a=side(-1),z=side(1).reverse();
+  return {at,tip,w,path:' L'+a.join(' ')+' Q'+[...at(.99,-.06),...tip]+
+    ' Q'+[...at(.92,.11),...z[0]]+' L'+z.slice(1).join(' ')};
 }
-// Notch the long central lobes more deeply than the short basal pair.
-// A single wash unifies the blade, while the folded ribs retain dry edges.
-function palmate(b,x,y,r,angle,color){
-  const lobes=[];
-  let path='M'+[x,y];
-  for(let k=-3;k<=3;k++){
-    const a=angle+k*.638+b.r()*.081,d=r*[1,.85,.68,.39][Math.abs(k)]*(.91+.18*b.r());
-    const p=axis([x,y],[x+d*Math.cos(a),y+d*Math.sin(a)]);
-    const w=r*(.142-Math.abs(k)*.012);
-    lobes.push({p,w});
-    // Valleys lie on common rays, so adjacent lobes share one contour.
-    const gap=angle+(k+.5)*.638;
-    path+=' L'+p(.34,-.77*w)+' L'+p(.47,-w)+' L'+p(.46,-.75*w)+
-      ' L'+p(.64,-.81*w)+' L'+p(.6,-.53*w)+' Q'+p(.79,-.37*w)+' '+p(1)+
-      ' Q'+p(.72,.21*w)+' '+p(.61,.67*w)+' L'+p(.63,.41*w)+
-      ' L'+p(.46,.84*w)+' L'+p(.47,.66*w)+' L'+p(.32,.64*w);
-    if(k<3)path+=' L'+[x+r*.19*Math.cos(gap),y+r*.19*Math.sin(gap)];
-  }
-  path+='Z';
-  b.group('Flood seven serrated lobes',.28,()=>{
-    b.wash(path,color,.89,1.21);
-    b.clip(path,()=>{
-      b.lobe(x,y,.53*r,.36*r,angle,'amber',.51,.32);
-      for(const {p,w} of lobes){
-        b.stroke([x,y,...p(.33,-w*.7),...p(.63,-w*.62),...p(1)],w,'rust',.76,.87);
-        b.stroke([x,y,...p(.26,w*.04),...p(.62,-w*.18),...p(.98)],1.25,'buff',.86);
+
+function leaf(b,i){
+  const [,,x,y,w,col,alpha,tips]=leaves[i],base=at(x,y);
+  const q=axis(clusters[i].root,base);
+  const lobes=tips.map((t,j)=>lobe(b,base,at(...t),w*[1.23,1.17,.9,.52][Math.abs(j-3)],w*(b.r()-.5)*1.15));
+  const d='M'+base+lobes.map(l=>l.path).join('')+'Z';
+  b.group('Curl the thin red leaf stalk',.18,()=>{
+    const shift=i%2?6:-5;
+    b.stroke([...q(0),...q(.31,shift),...q(.74,shift),...base],1.97,'rust',.88,.4);
+    b.lobe(...q(0),3.16,1.91,.45,'bark',.84);
+  });
+  b.group('Turn seven lobes in a single wash',.33,()=>{
+    b.wash(d,flow(...base,...lobes[3].tip,'sienna',[col,.73],['apricot',.69]),alpha,.69);
+    b.clip(d,()=>{
+      stain(b,...base,2.23*w,1.63*w,.75,['rust','carmine',col],.38,13);
+      for(const [j,l] of lobes.entries()){
+        const color=i%4===3?'cinnamon':j%3===2?'rust':'poppy';
+        stain(b,...l.at(.52,0),w*1.2,w*.86,b.r()*3,color,.31,5);
       }
-      for(let j=0;j<9;j++)b.dot(x+(b.r()-.5)*r,y+(b.r()-.5)*r,1.8,.93,'bark',.54,angle);
     });
-  });
-}
-function fan(b,i,leaves){
-  const [x,y]=clusters[i].root;
-  for(const [u,v,r,a,col] of leaves){
-    const p=axis([x,y],[u,v]);
-    b.group('Pull a scarlet petiole',.13,()=>{
-      b.stroke([x,y,...p(.42,7),...p(.48,14),u,v],4,'bark',.93,.33);
-      b.stroke([x,y,...p(.42,7),...p(.48,14),u,v],2.3,'red',.91);
-      b.dot(u,v,2.9,2,'rust',.93);
-    });
-    palmate(b,u,v,r,a,col);
+  },'bloom',()=>base);
+  for(const [j,l] of lobes.entries()){
+    const p=l.at;
+    b.group('Separate a folded lobe',.14,()=>{
+      b.clip(d,()=>{
+        const wash=flow(...base,...l.tip,j<4?'rust':'red',['carmine',.56]);
+        const h=j<3?-1:1;
+        b.stroke([...base,...p(.33,h*.53),...p(.68,h*.67),...l.tip],l.w*1.28,wash,.34,.62);
+        b.stroke([...base,...p(.28,-h*.44),...p(.68,-h*.32),...l.tip],l.w*.78,'straw',.25,.61);
+        b.stroke([...base,...p(.27,0),...p(.64,0),...l.tip],1.28,'bark',.6,.29);
+        if(j>0&&j<6){
+          for(let k=0;k<4;k++){
+            const s=k%2?1:-1,t=.24+k*.09;
+            b.stroke([...p(t,0),...p(t+.05,s*.3),...p(t+.13,s*.53),...p(t+.17,s*.68)],
+              .75,'rust',.47,.43);
+          }
+        }
+      });
+    },'parallel',t=>p(t,0));
   }
+  b.lobe(...base,w*.27,w*.17,.19,'bark',.81,.29);
 }
 function fruit(b){
-  b.group('Paired samaras',.41,()=>{
-    for(const [x,y] of [[302,267],[319,250]]){
-      b.stroke([269,199,306,204,x-9,y-20,x,y],2.7,'rust',.89);
-      for(const dir of [-1,1]){
-        const p=axis([x,y],[x+dir*31,y+33+11*b.r()]);
-        const wing='M'+[x,y]+' Q'+[...p(.32,-12),...p(.9,-6)]+' C'+[...p(1.2,0),...p(.92,13),x,y]+'Z';
-        b.wash(wing,'amber',.56,.82);
-        b.stroke([x,y,...p(.33,-8),...p(.62,-8),...p(.97,-5)],2.1,'rust',.96);
-        b.lobe(...p(.05),4.6,6,dir*-.35,'rust',.91);
-        b.dot(...p(.05,2),1.25,2,'buff',.92);
-      }
+  const root=at(266,143),fork=at(250,132);
+  b.stroke([...root,...at(247,136),...at(241,135),...fork],1.66,'warm',.79,.49);
+  b.group('Pair of winged autumn seeds',.32,()=>{
+    for(const tip of [at(288,139),at(280,109)]){
+      const p=axis(fork,tip);
+      const wing='M'+fork+' Q'+[...p(.49,-7),...p(.92,-6)]+
+        ' C'+[...p(1.16,-1),...p(.88,9),...fork]+'Z';
+      b.wash(wing,flow(...fork,...tip,'sienna','buff','flax'),.57,.76);
+      b.stroke([...fork,...p(.47,-5),...p(.67,-5),...tip],1.34,'sienna',.84,.51);
+      b.lobe(...p(.16),4,3.3,-.21,'rust',.79,.24);
+      b.dot(...p(.13,-1),1.61,1.24,'buff',.86);
     }
   });
 }
+
 LivingInk.registerSubject({
   id:'maple',name:'Japanese Maple',kind:'flora',archetype:'cantileverSway',group:'Sway Stems',
-  summary:'Autumn fans in vermilion, amber and rust above paired winged seeds',
-  spec:{center:[250,246],stems:[branch],clusters,flexibility:.16,shedThreshold:.19,anchors:{
-    perch:[305,181,'stem0'],perch0:[181,258,'stem0'],perch1:[407,139,'stem0']
+  summary:'Serrated fans turning from apricot to russet above a pair of winged seeds',
+  spec:{center:[251,243],stems,parents:{1:0,2:0},clusters,flexibility:.16,shedThreshold:.19,anchors:{
+    perch:[...at(288,133),'stem0'],perch0:[...at(162,209),'stem0'],perch1:[...at(358,73),'stem0']
   }},
-  labels:{stem0:'Fork in old wood',cluster0:'Leaves at the tip',cluster1:'Low flame',
-    cluster2:'Winged seeds and ochre leaves',cluster3:'Eastward spray',cluster4:'Early gold'},
-  layers:{
-    cluster4:b=>fan(b,4,[[282,90,68,3.63,'amber'],[326,79,47,-1.34,'moss'],[262,99,60,2.84,'rust']]),
-    stem0:wood,
-    cluster2(b){
-      fan(b,2,[[126,177,77,3.38,'amber'],[169,182,61,4.57,'red'],[173,205,50,2.99,'rust']]);fruit(b);
-    },
-    cluster0:b=>fan(b,0,[[87,326,57,2.36,'rust'],[115,365,84,1.44,'red'],[69,278,43,3.69,'amber']]),
-    cluster3:b=>fan(b,3,[[420,199,51,.02,'rust'],[397,260,72,.95,'red'],[369,215,47,1.8,'amber']]),
-    cluster1:b=>fan(b,1,[[252,369,78,1.19,'rust'],[198,319,52,1.72,'amber'],[247,311,61,.19,'red']])
-  }
+  labels:{stem0:'The tapering branch',stem1:'High fork',stem2:'Narrow spur',
+    cluster0:'Last ochre',cluster1:'Hanging leaf',cluster2:'Westward flame',cluster3:'Golden fan',
+    cluster4:'Eastern light',cluster5:'A leaf in the distance',cluster6:'Early gold',
+    cluster7:'The near overlap',cluster8:'A turn on edge'},
+  layers:{stem2:b=>wood(b,stems[2],[1.44,1.16,.81,.49],.59),
+    stem1:b=>wood(b,stems[1],[2.22,1.53,1.09,.47],.73),
+    stem0(b){wood(b,stems[0],[4.8,3.6,2.71,2.33,1.94,1.77,2.03,1.54,1.32,1.06,.41],.87,true);fruit(b)},
+    cluster5:b=>leaf(b,5),cluster4:b=>leaf(b,4),cluster6:b=>leaf(b,6),
+    cluster0:b=>leaf(b,0),cluster1:b=>leaf(b,1),cluster3:b=>leaf(b,3),
+    cluster7:b=>leaf(b,7),cluster2:b=>leaf(b,2),cluster8:b=>leaf(b,8)}
 });

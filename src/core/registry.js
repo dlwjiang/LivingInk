@@ -36,18 +36,19 @@ function subjectFor(id){
   return item;
 }
 
-function paint(id,options={},record=false){
+function* paintLayers(id,options={},record=false){
   const subject=subjectFor(id);
   const opts={wet:.68,dry:.55,grain:.46,dark:false,...options};
   Paper.cotton();
-  return Object.entries(subject.layers).map(([part,draw],i)=>{
+  for(const [i,[part,draw]] of Object.entries(subject.layers).entries()){
     const seed=(subject.seed??127)+i*129;
     const b=new Paper.Brush(opts,seed,{record});
     draw(b,subject.spec);
     const finished=b.finish();
-    return {part,label:subject.labels?.[part]??labels[part]??part,seed,source:finished,finished,steps:b.steps};
-  });
+    yield {part,label:subject.labels?.[part]??labels[part]??part,seed,source:finished,finished,steps:b.steps};
+  }
 }
+function paint(id,options,record){return [...paintLayers(id,options,record)]}
 
 function pose(id,t,mode='ambient',steer=0,boost=0,lag=0,gaze=[0,0],extra=null){
   const {spec:s,rig}=subjectFor(id);
@@ -73,7 +74,7 @@ export const LivingInk={
   getArchetype:name=>archetypes.get(name),listArchetypes:()=>[...archetypes.keys()],
   getSubject:id=>subjects.get(id),listSubjects:kind=>[...subjects.values()].filter(s=>!kind||kind===s.kind),
   partList:id=>Object.keys(subjectFor(id).layers),
-  paint,bind,pose,deform,anchors,
+  paint,paintLayers,bind,pose,deform,anchors,
   mesh:(id,...args)=>makeMesh(subjectFor(id).rig.bind,...args),
   update:(mesh,p)=>updateMesh(mesh,p,deform),
   deformSafe:(p,v,lambda=1)=>safePoint(p,v,lambda,deform)

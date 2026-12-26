@@ -1,0 +1,201 @@
+{
+  "source": "air.png",
+  "rows": 3,
+  "cols": 3,
+  "mode": "lines",
+  "all_separators_detected": true,
+  "x_bounds": [
+    [
+      0,
+      4
+    ],
+    [
+      415,
+      422
+    ],
+    [
+      832,
+      839
+    ],
+    [
+      1250,
+      1254
+    ]
+  ],
+  "y_bounds": [
+    [
+      0,
+      4
+    ],
+    [
+      415,
+      421
+    ],
+    [
+      832,
+      839
+    ],
+    [
+      1249,
+      1254
+    ]
+  ],
+  "cells": [
+    {
+      "row": 0,
+      "col": 0,
+      "box": [
+        6,
+        6,
+        413,
+        413
+      ],
+      "method": "raw",
+      "name": "swallow",
+      "file": "air/swallow.png",
+      "size": [
+        407,
+        407
+      ]
+    },
+    {
+      "row": 0,
+      "col": 1,
+      "box": [
+        424,
+        6,
+        830,
+        413
+      ],
+      "method": "raw",
+      "name": "crane",
+      "file": "air/crane.png",
+      "size": [
+        406,
+        407
+      ]
+    },
+    {
+      "row": 0,
+      "col": 2,
+      "box": [
+        841,
+        6,
+        1248,
+        413
+      ],
+      "method": "raw",
+      "name": "heron",
+      "file": "air/heron.png",
+      "size": [
+        407,
+        407
+      ]
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "box": [
+        6,
+        423,
+        413,
+        830
+      ],
+      "method": "raw",
+      "name": "sparrow",
+      "file": "air/sparrow.png",
+      "size": [
+        407,
+        407
+      ]
+    },
+    {
+      "row": 1,
+      "col": 1,
+      "box": [
+        424,
+        423,
+        830,
+        830
+      ],
+      "method": "raw",
+      "name": "kingfisher",
+      "file": "air/kingfisher.png",
+      "size": [
+        406,
+        407
+      ]
+    },
+    {
+      "row": 1,
+      "col": 2,
+      "box": [
+        841,
+        423,
+        1248,
+        830
+      ],
+      "method": "raw",
+      "name": "dragonfly",
+      "file": "air/dragonfly.png",
+      "size": [
+        407,
+        407
+      ]
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "box": [
+        6,
+        841,
+        413,
+        1247
+      ],
+      "method": "raw",
+      "name": "moth",
+      "file": "air/moth.png",
+      "size": [
+        407,
+        406
+      ]
+    },
+    {
+      "row": 2,
+      "col": 1,
+      "box": [
+        424,
+        841,
+        830,
+        1247
+      ],
+      "method": "raw",
+      "name": "butterfly",
+      "file": "air/butterfly.png",
+      "size": [
+        406,
+        406
+      ]
+    },
+    {
+      "row": 2,
+      "col": 2,
+      "box": [
+        841,
+        841,
+        1248,
+        1247
+      ],
+      "method": "raw",
+      "name": "bee",
+      "file": "air/bee.png",
+      "size": [
+        407,
+        406
+      ]
+    }
+  ],
+  "empty_cells": [],
+  "clipped_cells": [],
+  "contact_sheet": "air/_contact.png"
+}

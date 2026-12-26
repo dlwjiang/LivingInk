@@ -1,50 +1,45 @@
-// Lay down the primaries in overlapping order. Each vane curves around
-// one shaft. A few separated barbs let paper show through near the tip.
-export function remiges(b,base,end,tips,ground,width,density,bow,shadow=ground){
-  tips.forEach(([u,v],i)=>{
-    const k=i/Math.max(1,tips.length-1);
-    const x=base[0]+(end[0]-base[0])*k,y=base[1]+(end[1]-base[1])*k;
-    const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
-    const w=width*(.87+.26*b.r()),bend=bow+(b.r()-.5)*w*.3,alpha=density*(.77+.22*b.r());
-    const at=(t,h=0)=>{
-      const lift=(bend*4*t*(1-t)+w*h)/len;
-      return [x+dx*t-dy*lift,y+dy*t+dx*lift];
-    };
-    const split=.70+b.r()*.19;
-    const shape='M'+at(0)+' C'+[...at(.23,-.49),...at(.68,-.60),...at(split,-.27)]
-      +' L'+at(split-.085,-.075)+' Q'+[...at(split,-.16),...at(split+.015,-.25)]
-      +' Q'+[...at(.98,-.14),u,v]+' C'+[...at(.94,.41),...at(.55,.81),...at(.20,.48)]
-      +' Q'+[...at(.11,.28),x,y]+'Z';
-    b.group('Split the flight feather',.17,()=>{
-      b.wash(shape,ground,alpha,.98);
-      b.clip(shape,()=>{
-        b.wash('M'+at(.04)+' Q'+[...at(.54,.07),u,v]+' L'+at(.76,.98)+' '+at(.14,.61)+'Z',shadow,alpha*.63,.8);
-        b.stroke([...at(.24,-.21),...at(.51,-.14),...at(.71,-.28),...at(.92,-.08)],w*.29,'mist',alpha*.45,.91);
-        for(let j=0;j<6;j++){
-          const t=.22+j*.096+b.r()*.04,s=j%2?1:-1;
-          b.stroke([...at(t),...at(t+.075,.08*s),...at(t+.13,.28*s),...at(t+.19,.54*s)],
-            .7+b.r(),s>0?'ink':'snow',alpha*.41,.68);
-        }
-      });
-      b.stroke([x,y,...at(.29),...at(.63),...at(.97)],w*.076,'snow',alpha*.82,.29);
-      b.stroke([...at(.44,.04),...at(.7,.095),...at(.89,.14),u,v],w*.13,shadow,alpha*.75,.54);
-    });
-  });
-}
+import { flow } from './watercolor.js';
 
-// Broken contour strokes follow the direction of growth, with a few
-// pale fibres picked out over the last wash.
-export function down(b,bands){
-  for(const [count,col,light,x,y,u,v,dx,dy,width=3] of bands){
-    b.group('Lift the down',.26,()=>{
-      for(let i=0;i<count;i++){
-        const t=(i+b.r())/count,h=.68+b.r()*.61;
-        const a=x+(u-x)*t+3*b.r(),c=y+(v-y)*t+4*b.r();
-        const ex=a+h*dx+6*b.r()-3,ey=c+h*dy+5*b.r()-2.5;
-        b.stroke([a,c,a+.32*dx,c+.45*dy,ex-.32*dx,ey-.18*dy,ex,ey],
-          width*(.45+b.r()),i%3?col:light,.36+b.r()*.44,.87);
-      }
-    });
+// Each row fixes root, tip, signed width, bow, wash strength and roundness.
+// Reflect the width to let the darker leading vane trade sides. The last
+// feathers of the fan round off, the outer primaries end in thin points.
+export function fan(b,style,rows){
+  const {wash,edge,shade=.46,shaft=.36,round=.66,lift='rice',label='Flight feather'}=style;
+  for(const [x,y,u,v,w,bend,alpha=1,end=round] of rows){
+    const dx=u-x,dy=v-y,len=Math.hypot(dx,dy),r=Math.abs(w);
+    const p=(t,h=0)=>{
+      const d=(bend*4*t*(1-t)+h*w)/len;
+      return [x+dx*t-dy*d,y+dy*t+dx*d];
+    };
+    const k=.16+.28*end,j=.48+b.r()*.18;
+    const path='M'+p(0)+' C'+[...p(.12,-.34),...p(.54,-.5),...p(.86,-k)]
+      +' Q'+[...p(1+.014*end,-.46*end),u,v]
+      +' C'+[...p(1,.6*end),...p(.58,j+.21),...p(.24,.48)]
+      +' Q'+[...p(.08,.32),x,y]+'Z';
+    const strength=alpha*(.92+.08*b.r());
+    b.group(label,.19+len/1800,()=>{
+      b.wash(path,flow(x,y,u,v,...wash),strength,.64);
+      b.clip(path,()=>{
+        const a=.8+b.r()*.26;
+        const leading='M'+p(.04,.07)+' Q'+[...p(.66,.04),...p(a,-.32)]
+          +' L'+p(1.04,-.79)+' '+p(.45,-.81)+' '+p(0,-.41)+'Z';
+        b.wash(leading,edge,shade*strength,.65);
+        b.stroke([...p(.12,.13),...p(.31,.32),...p(.65,.22),...p(.98,.18)],
+          .23*r,lift,strength*(.08+.28*b.r()),.72);
+        b.lobe(...p(.79,-.23),len*.21,r*.21,Math.atan2(dy,dx),edge,shade*.48,.42);
+        if(len>50){
+          for(let i=0;i<3;i++){
+            const t=.37+.49*b.r();
+            b.stroke([...p(t,.1),...p(t+.03,.24),...p(t+.07,.31),...p(t+.13,.67)],
+              .7+b.r(),i===2?edge:lift,.22*strength,.47);
+          }
+        }
+        b.stroke([...p(.05,-.08),...p(.29,-.28),...p(.78,-k),u,v],
+          r*.17,edge,strength*shade,.39);
+        if(shaft)b.stroke([...p(.06),...p(.33,.04),...p(.72,.07),...p(.98,.04)],
+          Math.max(.89,.066*r),lift,shaft*strength,.32);
+      });
+    },'feather',t=>p(t));
   }
 }
 

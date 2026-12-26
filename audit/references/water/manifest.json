@@ -1,0 +1,201 @@
+{
+  "source": "water.png",
+  "rows": 3,
+  "cols": 3,
+  "mode": "lines",
+  "all_separators_detected": true,
+  "x_bounds": [
+    [
+      0,
+      6
+    ],
+    [
+      417,
+      423
+    ],
+    [
+      833,
+      839
+    ],
+    [
+      1249,
+      1254
+    ]
+  ],
+  "y_bounds": [
+    [
+      0,
+      5
+    ],
+    [
+      416,
+      422
+    ],
+    [
+      796,
+      803
+    ],
+    [
+      1248,
+      1254
+    ]
+  ],
+  "cells": [
+    {
+      "row": 0,
+      "col": 0,
+      "box": [
+        8,
+        7,
+        415,
+        414
+      ],
+      "method": "raw",
+      "name": "sumi",
+      "file": "water/sumi.png",
+      "size": [
+        407,
+        407
+      ]
+    },
+    {
+      "row": 0,
+      "col": 1,
+      "box": [
+        425,
+        7,
+        831,
+        414
+      ],
+      "method": "raw",
+      "name": "ochre",
+      "file": "water/ochre.png",
+      "size": [
+        406,
+        407
+      ]
+    },
+    {
+      "row": 0,
+      "col": 2,
+      "box": [
+        841,
+        7,
+        1247,
+        414
+      ],
+      "method": "raw",
+      "name": "betta",
+      "file": "water/betta.png",
+      "size": [
+        406,
+        407
+      ]
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "box": [
+        8,
+        424,
+        415,
+        794
+      ],
+      "method": "raw",
+      "name": "tadpole",
+      "file": "water/tadpole.png",
+      "size": [
+        407,
+        370
+      ]
+    },
+    {
+      "row": 1,
+      "col": 1,
+      "box": [
+        425,
+        424,
+        831,
+        794
+      ],
+      "method": "raw",
+      "name": "turtle",
+      "file": "water/turtle.png",
+      "size": [
+        406,
+        370
+      ]
+    },
+    {
+      "row": 1,
+      "col": 2,
+      "box": [
+        841,
+        424,
+        1247,
+        794
+      ],
+      "method": "raw",
+      "name": "shrimp",
+      "file": "water/shrimp.png",
+      "size": [
+        406,
+        370
+      ]
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "box": [
+        8,
+        805,
+        415,
+        1246
+      ],
+      "method": "raw",
+      "name": "jellyfish",
+      "file": "water/jellyfish.png",
+      "size": [
+        407,
+        441
+      ]
+    },
+    {
+      "row": 2,
+      "col": 1,
+      "box": [
+        425,
+        805,
+        831,
+        1246
+      ],
+      "method": "raw",
+      "name": "cuttlefish",
+      "file": "water/cuttlefish.png",
+      "size": [
+        406,
+        441
+      ]
+    },
+    {
+      "row": 2,
+      "col": 2,
+      "box": [
+        841,
+        805,
+        1247,
+        1246
+      ],
+      "method": "raw",
+      "name": "manta",
+      "file": "water/manta.png",
+      "size": [
+        406,
+        441
+      ]
+    }
+  ],
+  "empty_cells": [],
+  "clipped_cells": [],
+  "contact_sheet": "water/_contact.png"
+}

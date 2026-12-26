@@ -1,6 +1,8 @@
 // The original studio and Yubai entry points remain synchronous and DOM-free on import.
 import * as math from './core/math.js';
 import { LivingInk, specs } from './core/registry.js';
+import { mount } from './core/player.js';
+LivingInk.mount=mount;
 export { LivingInk };
 export { Paper } from './core/paper-brush.js';
 export { Field } from './core/field.js';

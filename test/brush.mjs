@@ -3,11 +3,11 @@ import { createHash } from 'node:crypto';
 
 // Seeded mark sequences of the five reference studies for the standalone edition.
 const traces={
-  crane:'2e421e0d70bf2483ad96d4108d131a31590abac60fba9b954498b77fc8cc1279',
-  heron:'3836782d6ec263a0a15af1967c4e51a03f28f7ab70ea92d8d85b33756ad0e58d',
-  ochre:'bf9961c0012d6361acfa59feb8475affc96c620912c89d7c4bc0c37c57354696',
-  sumi:'e124ac959005e320a9a156b993470654771f89d4565baa372163b958d7e72808',
-  swallow:'0530277c700c791ff72074471bf49757929fc514812290df4162318a5694f29f'
+  crane:'d8847a59f6ba1577064c90d411a352f7d7f6326cb428e78a76b909967922df2f',
+  heron:'a5affc321d2d5255b73414427408c26e40671a81ce0fb12c55e0422d60f694f4',
+  ochre:'ab3c90775c084c248c7fb8602460cc988f4a8ff2163df5756b28791d1ebde6f1',
+  sumi:'32a3512572bc4ddf068581790a539693eb24974e36b0929b788169f68828e742',
+  swallow:'8807bab9e69b7be119c8c6f0845d0d568ff83913bdfe5ba9271f44031c16148d'
 };
 
 export function verifyBrush({Paper,LivingInk},catalog){
@@ -42,11 +42,21 @@ export function verifyBrush({Paper,LivingInk},catalog){
   try{
     for(const dark of [false,true]){
       const settings={dark,wet:.68,dry:.55,grain:.46};
-      const ctx=new Proxy({lineTo:check,moveTo:check},{get:(obj,key)=>obj[key]??(()=>{})});
+      const gradient=(...axis)=>{
+        check(...axis);
+        assert.ok(axis.length===4||axis.length===6);
+        return {addColorStop(at,paint){
+          assert.ok(at>=0&&at<=1,'invalid gradient stop');
+          assert.match(paint,/^#[0-9a-f]{6}([0-9a-f]{2})?$/i);
+        }};
+      };
+      const ctx=new Proxy({lineTo:check,moveTo:check,createLinearGradient:gradient,createRadialGradient:gradient},{get:(obj,key)=>obj[key]??(()=>{})});
       const canvas={getContext:()=>ctx};
       // Exercise the real brush and recorded closures without allocating a
       // full canvas or needing a browser. Pixel fidelity is reviewed separately.
       for(const {id,spec,layers,seed=127} of catalog){
+        const pose=LivingInk.pose(id,.35);
+        assert.ok(pose.lines.length,id+' missing rig guides');
         for(const [i,[part,draw]] of Object.entries(layers).entries()){
           const layer=new Brush(settings,seed+129*i,{canvas,record:true});
           const label=id+' '+part;
@@ -56,7 +66,10 @@ export function verifyBrush({Paper,LivingInk},catalog){
           for(const step of layer.steps){
             assert.ok(step.duration>0&&step.bounds.every(Number.isFinite),label+' bounds');
             for(const t of [0,.5,1]){
-              assert.ok(step.tip(t).every(Number.isFinite),label+' tip');
+              const tip=step.tip(t);
+              assert.ok(tip.every(Number.isFinite),label+' tip');
+              const bound=LivingInk.bind(id,...tip,part);
+              assert.ok(LivingInk.deform(pose,bound).every(Number.isFinite),label+' moving tip');
               Paper.replayOp(target,step,t);
             }
           }

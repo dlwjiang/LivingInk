@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #141824; }
+      .ink { fill: #dde7ef; }
+      .ink-stroke { stroke: #dde7ef; }
+      .seal { fill: #ed9476; }
+    }
+  </style>
+  <rect class="bg" width="64" height="64" rx="14" fill="#f5f1e8"/>
+  <g transform="translate(10 10)">
+    <path class="ink" fill="#282824" d="M32 6C23-1 5 5 3 20c-2 15 13 23 25 20C43 36 47 17 34 9 45 25 33 39 18 34 4 30 8 10 23 8c5-1 7 0 10 1l-5-3 6 2Z"/>
+    <path class="ink-stroke" stroke="#282824" d="M35 11C50 27 32 46 15 38M19 3C3 6-3 28 13 37M11 26C7 15 20 6 29 10" stroke-width=".9" stroke-linecap="round" fill="none"/>
+    <circle class="seal" cx="30.5" cy="14" r="4.1" fill="#ac4029"/>
+  </g>
+</svg>
