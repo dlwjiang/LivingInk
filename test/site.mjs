@@ -61,6 +61,19 @@ assert.ok(jsonLd['@graph'][2].mainEntity.length >= 3);
 const cssMatch = html.match(/<link rel="stylesheet" href="(\/assets\/studio\.[a-f0-9]{8}\.css)">/);
 const jsMatch = html.match(/<script defer src="(\/assets\/studio\.[a-f0-9]{8}\.js)"><\/script>/);
 assert.ok(cssMatch && jsMatch, 'Missing hashed external CSS/JS references');
+const analyticsSrc = '/_vercel/insights/script.js';
+const analyticsTag = `<script defer src="${analyticsSrc}"></script>`;
+assert.equal(html.split(analyticsSrc).length - 1, 1, 'Expected exactly one analytics script');
+assert.ok(html.indexOf(analyticsTag) > jsMatch.index, 'Analytics must defer until after the studio');
+const bootstrap = html.slice(0, html.indexOf(analyticsTag)).match(/<script>(window\.va\s*=[^<]+)<\/script>/);
+assert.ok(bootstrap, 'Missing Web Analytics queue before the script');
+const window = {};
+vm.runInNewContext(bootstrap[1], { window });
+window.va('event', { name: 'test' });
+assert.deepEqual(Array.from(window.vaq[0]), ['event', { name: 'test' }]);
+for (const file of ['demo.html', 'living-ink.esm.js']) {
+  assert.doesNotMatch(await read('site/' + file), /\/_vercel\/insights\/|window\.va\b/, file);
+}
 await exists('site' + cssMatch[1]);
 const jsCode = await read('site' + jsMatch[1]);
 new vm.Script(jsCode, { filename: jsMatch[1] });
@@ -92,6 +105,17 @@ const precacheMatch = sw.match(/const PRECACHE = (\[[^\]]+\]);/);
 assert.ok(precacheMatch, 'Missing PRECACHE list in sw.js');
 const precache = JSON.parse(precacheMatch[1]);
 assert.ok(precache.includes(cssMatch[1]) && precache.includes(jsMatch[1]), 'sw.js should precache current hashed CSS/JS');
+assert.ok(!precache.includes(analyticsSrc));
+const handlers = {};
+const origin = 'https://studio.example';
+vm.runInNewContext(sw, { URL, self: {
+  location: { origin },
+  addEventListener(type, fn) { handlers[type] = fn; },
+} });
+handlers.fetch({
+  request: { method: 'GET', url: origin + analyticsSrc },
+  respondWith: () => assert.fail('The worker must leave Vercel Analytics to the network'),
+});
 for (const url of precache) {
   await exists('site' + (url === '/' ? '/index.html' : url));
 }

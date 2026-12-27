@@ -253,12 +253,20 @@ const noscriptCatalog = `<noscript>
 
 const swBootstrap = `<script>if('serviceWorker'in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(){});});}</script>`;
 
+// Keep analytics after the studio so a slow analytics response can't delay startup.
+const webScripts = [
+  `<script defer src="/assets/${jsFile}"></script>`,
+  '<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>',
+  '<script defer src="/_vercel/insights/script.js"></script>',
+  swBootstrap,
+].join('\n');
+
 const indexHtml = (await read('src/studio.html'))
   .replace('<title>Living Ink Studio</title>', `<title>${escapeHtml(title)}</title>`)
   .replace('<!--WEB_HEAD-->', () => webHead)
   .replace('<style>/*STYLE*/</style>', `<link rel="stylesheet" href="/assets/${cssFile}">`)
   .replace('<!--WEB_NOSCRIPT-->', () => noscriptCatalog)
-  .replace('<script>/*SCRIPT*/</script>', `<script defer src="/assets/${jsFile}"></script>\n${swBootstrap}`);
+  .replace('<script>/*SCRIPT*/</script>', () => webScripts);
 
 await writeFile(at('site/index.html'), indexHtml);
 
@@ -339,7 +347,7 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/_vercel/insights/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

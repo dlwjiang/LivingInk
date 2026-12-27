@@ -123,7 +123,9 @@ npm run test:gallery
 node test/review.mjs
 ```
 
-The build writes `demo.html` and `dist/living-ink.esm.js`. The core checks cover offline packaging, source fingerprints, brush replay, mesh safety, pose reconstruction, anchors and habitat simulation.
+The build writes `demo.html`, `dist/living-ink.esm.js` and the hosted site in `site/`. The core checks cover offline packaging, source fingerprints, brush replay, mesh safety, pose reconstruction, anchors and habitat simulation.
+
+Only the hosted studio loads [Vercel Web Analytics](https://vercel.com/docs/analytics/quickstart). In the Vercel project, open **Analytics** and select **Enable** before deploying. Visit the deployed studio to check that page views appear in the dashboard.
 
 The two browser checks run offline with isolated Chrome profiles. They exercise the gallery, rigs, stroke controls, copied animations, PNG and library exports, and the review page with and without scripts. Set `CHROME_PATH` outside the default macOS installation. Run `node audit/readme.mjs` with local Chrome and FFmpeg to regenerate the animated cover, still cover and sumi collection.
 
