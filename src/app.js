@@ -510,7 +510,8 @@ function repaint(restartStroke=false){
 }
 function paintStudy(restartStroke=false){
   stroke.pending=false;
-  const key=[state.id,settings.dark,settings.wet,settings.dry,settings.grain].join('/');
+  const posed=subjectOf(state.id).renderFrame;
+  const key=[state.id,settings.dark,settings.wet,settings.dry,settings.grain,posed&&gallery.ink].join('/');
   if(stroke.paintKey===key){
     if(!stroke.enabled)revealPainting();
     else if(restartStroke)replayStroke();
@@ -518,7 +519,7 @@ function paintStudy(restartStroke=false){
     return;
   }
   const prevRatio=stroke.totalTime>0?stroke.time/stroke.totalTime:0;
-  const layers=Creatures.paint(state.id,settings,true);
+  const layers=Creatures.paint(state.id,posed?{...settings,ink:gallery.ink}:settings,true);
   live[0].renderer.set(state.id,layers);
   stroke.paintKey=key;
   buildStrokeTimeline(layers);
@@ -1240,7 +1241,8 @@ function draw(){
   if(spec.wings&&spec.aero)baseExtra.wingPhase=state.wingPhase;
   else if(spec.spine)baseExtra.swimPhase=state.swimPhase;
   const gaze=(spec.wings||subj.archetype==='seatedCompanion'||subj.archetype==='sentinelIK')?[state.gx,state.gy]:[x,y];
-  const basePose=pearlOn?null:Rig.pose(id,t,mode,x,burst,lag.value,gaze,baseExtra);
+  const poseMode=stroke.enabled&&subj.renderFrame?'rest':mode;
+  const basePose=pearlOn?null:Rig.pose(id,t,poseMode,x,burst,lag.value,gaze,baseExtra);
   state.landing=0;
   if(basePose&&basePose.shed?.length){
     const anchors=LivingInk.anchors(basePose);

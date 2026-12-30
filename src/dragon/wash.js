@@ -137,11 +137,16 @@ function paintPart(source, p, head) {
   if (natural && !head) return source;
   const canvas = Paper.canvas(source.width,source.height);
   const c = canvas.getContext("2d",{willReadFrequently:true});
-  c.drawImage(source,0,0);
-  const image = c.getImageData(0,0,canvas.width,canvas.height);
+  // The synchronous catalog carries just the three channels this wash
+  // needs. The flight can still load the original full-resolution WebPs.
+  const {luma,coverage,foil:metal}=source;
+  if (!luma) c.drawImage(source,0,0);
+  const image = luma ? c.createImageData(canvas.width,canvas.height)
+    : c.getImageData(0,0,canvas.width,canvas.height);
   const a = image.data;
   const tones = p.tones.map(hex => hex.slice(1).match(/../g).map(n => parseInt(n,16)));
   for (let i=0;i<a.length;i+=4) {
+    if (luma) a[i+3]=coverage[i/4];
     if (!a[i+3]) continue;
     if (head) {
       // Keep the painted muzzle, eyes and ears. The translucent edge at
@@ -152,7 +157,7 @@ function paintPart(source, p, head) {
       a[i+3]*=smooth(-.42-1.23*ear,.63-.92*ear,x);
       if (!a[i+3] || natural) continue;
     }
-    const y = (.26*a[i]+.60*a[i+1]+.14*a[i+2])/255;
+    const y = (luma ? luma[i/4] : .26*a[i]+.60*a[i+1]+.14*a[i+2])/255;
     if (p.ink==="ink") {
       const gray=clamp((y-.065)/.91);
       const value=p.night ? 238-159*gray : 255*gray;
@@ -165,7 +170,7 @@ function paintPart(source, p, head) {
     const warm = p.ink==="gold" ? 0 : clamp((a[i]-a[i+2]-5)/29);
     // Keep a dark eye, temple and muzzle in gilded ink. Offset the metal
     // toward the light where the original brushwork picked out the antler.
-    const foil=p.ink==="gold" && y>.1 ? clamp((a[i]-a[i+2])/72)*.72 : 0;
+    const foil=p.ink==="gold" && y>.1 ? clamp((metal ? metal[i/4] : a[i]-a[i+2])/72)*.72 : 0;
     for (let k=0;k<3;k++) {
       const value=mix(tones[j][k],tones[j+1][k],f-j);
       a[i+k]=mix(mix(value,a[i+k],warm),tones[4][k],foil);

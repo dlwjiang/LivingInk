@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source=name=>new URL('src/dragon/'+name,import.meta.url);
 const asset=async name=>'data:image/webp;base64,'+await readFile(source('art/'+name+'.webp'),'base64');
 
-// Keep the complete flight and its embedded paintings out of the main ESM.
+// Only this entry point needs the pearl flight and full-resolution WebPs.
 export async function buildDragon(banner){
   const parts={};
   for(const name of ['head','forepaw','hindpaw','plume']){

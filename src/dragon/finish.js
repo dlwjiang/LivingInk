@@ -57,7 +57,8 @@ function impact(c,p,s,socket) {
 }
 
 function water(c,p,s,front) {
-  const t=s.age-.82;
+  // Start the splash as the muzzle reaches the surface.
+  const t=(5-s.left)/s.glide;
   if (t<0) return;
   c.save();
   c.translate(s.end.x,s.end.y);
@@ -177,6 +178,8 @@ function tossWake(c,visit,s,ink,aim) {
 // Paint one self-contained visit using the local CSS pixel origin.
 export function drawEncounter(c,visit,t,paint,gold,stone,trail=false,intake=null,target=null) {
   if (t>=DURATION) return;
+  // Only the tail remains. Skip the per-pearl work even for a large batch.
+  if (visit.kind==="archive" && t>=LAND_AT) intake=null;
   let last;
   if (intake) for (const item of intake) if (!last || item.hit>=last.hit) last=item;
   const aim=target ?? visit.sink;

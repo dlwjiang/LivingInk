@@ -4,6 +4,7 @@ import { heading } from "./grip.js";
 const { sin, cos, atan2, hypot, abs, PI } = Math;
 export const TAU = 2 * PI;
 export const JOINTS = 120;
+export const SPINE_LENGTH = 46;
 const TRACE_STEP = .16;
 const TRACE_SIZE = 600;
 const mod = (n, m) => (n % m + m) % m;
@@ -269,7 +270,7 @@ export class Flight {
 // Both a free flight and a single pearl catch provide positions measured
 // backwards along the route. The same rig can therefore be played or scrubbed.
 export function poseSpine({time:t, trace, head, wave, length:scale, bank}) {
-  const length = 46 * scale;
+  const length = SPINE_LENGTH * scale;
   const path = [];
   let arc = 0;
   // A lateral wave and a slower lift propagate independently. Keep the

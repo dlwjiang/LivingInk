@@ -41,22 +41,35 @@ function arm(c, p, x, y, u, v, r1, r2, bow) {
   c.restore();
 }
 
-function legs(c, p, b, time, bank, rear) {
+// Studio uses these same joints for its guides and the moving brush tip.
+export function legPose(b,time,bank,rear,side) {
+  const size=(rear ? .92 : .98)*(1+b.z*.055);
+  const sy=side*size*(1-.39*Math.max(0,side*(b.roll+bank)));
+  const stride=time*1.82+(rear ? 2.65 : 0)+side*1.16;
+  const reach=.5+.5*sin(stride);
+  const roll=clamp(side*bank*1.6,-.32,.32);
+  const root=[0,.62];
+  const wrist=rear
+    ? [-1.48-.74*reach,2.14-.49*reach-roll]
+    : [-.09+1.08*reach,2.16+.27*reach-roll];
+  const elbow=ik(root,wrist,1.49,1.35,rear ? -1 : 1);
+  const angle=(rear ? 2.64 : .27) + .37*sin(stride-.59) + .31*bank;
+  return {size,sy,stride,root,wrist,elbow,angle};
+}
+
+export function legs(c,p,b,time,bank,rear,only,progress=1) {
   for (const side of [-1,1]) {
+    if(only && side!==only) continue;
     c.save();
     c.translate(b.x,b.y);
     c.rotate(b.angle);
-    const foreshorten=1-.39*Math.max(0,side*(b.roll+bank));
-    const size=(rear ? .92 : .98)*(1+b.z*.055);
-    c.scale(size,side*size*foreshorten);
-    const stride=time*1.82+(rear ? 2.65 : 0)+side*1.16;
-    const reach=.5+.5*sin(stride);
-    const roll=clamp(side*bank*1.6,-.32,.32);
-    const root=[0,.62];
-    const wrist=rear
-      ? [-1.48-.74*reach,2.14-.49*reach-roll]
-      : [-.09+1.08*reach,2.16+.27*reach-roll];
-    const elbow = ik(root,wrist,1.49,1.35,rear ? -1 : 1);
+    const {size,sy,stride,root,wrist,elbow,angle}=legPose(b,time,bank,rear,side);
+    c.scale(size,sy);
+    if(progress<1){
+      c.beginPath();
+      c.arc(...root,4.65*progress,0,TAU);
+      c.clip();
+    }
     const [ex,ey] = elbow;
     arm(c,p,...root,...elbow,.5,.31,.13);
     arm(c,p,...elbow,...wrist,.355,.215,-.12);
@@ -70,7 +83,7 @@ function legs(c, p, b, time, bank, rear) {
     }
     c.globalAlpha=1;
     c.translate(...wrist);
-    c.rotate((rear ? 2.64 : .27) + .37*sin(stride-.59) + .31*bank);
+    c.rotate(angle);
     c.scale(1,rear ? -1 : 1);
     const img = rear ? p.hindpaw : p.forepaw;
     const w = rear ? 1.90 : 1.98, h = w*img.height/img.width;
@@ -79,12 +92,17 @@ function legs(c, p, b, time, bank, rear) {
   }
 }
 
-function tail(c, p, last, time) {
+export function tail(c, p, last, time,progress=1) {
   c.save();
   c.translate(last.x,last.y);
   c.rotate(last.angle + .24*sin(time*3.47) + .14*last.roll);
   const flick = sin(time*3.47-.6);
   c.scale(1+.03*last.z,.85+.16*flick);
+  if(progress<1){
+    c.beginPath();
+    c.rect(1.1-7.4*progress,-4,7.4*progress,8);
+    c.clip();
+  }
   if (p.brush) c.globalAlpha=.54;
   for (const side of [-1,1]) {
     lock(c,p.rim,.069,.4,0,-1.54,side*.5,-3.3,side*1.25,-6.24,side*1.21+flick*.87);
@@ -110,24 +128,31 @@ function fringe(c,p,b,i,t) {
     -.46*r,y+s*r*.86, -1.15*r,y+s*r+.08*r, -len,y+(s*.77+rise*.35)*r);
 }
 
-export function drawDragon(c, p, flight, bones) {
+export function drawDragon(c,p,flight,bones) {
+  tail(c,flight.reveal && flight.gild>=1 ? flight.reveal : p,bones[JOINTS],flight.time);
+  body(c,p,flight,bones);
+  head(c,p,bones,flight);
+}
+
+// On a live frame each leg meets its scale rank in depth order. Studio
+// paints the limbs separately before following the spine up to the head.
+export function body(c,p,flight,bones,progress=1,withLegs=true) {
   const t = flight.time;
-  const last = bones[JOINTS];
   const skin=flight.reveal || p;
   // The sumi layer is made of continuous brushstrokes. As the pearl
   // lights up, the gold scales replace these passes from muzzle to tail.
   const boundary=p.brush ? (flight.reveal ? Math.floor(flight.gild*JOINTS) : -1) : JOINTS;
-  tail(c,boundary>=JOINTS ? skin : p,last,t);
+  const first=Math.round((1-progress)*JOINTS);
   if (p.brush && boundary<JOINTS) {
-    for (const i of [75,22]) {
+    if (withLegs) for (const i of [75,22]) {
       if (i>boundary) legs(c,p,bones[i],t,flight.bank,i===75);
     }
-    paintWash(c,p,bones,Math.max(0,boundary-1),flight);
+    paintWash(c,p,bones,Math.max(first,boundary-1),flight);
   }
-  for (let i=Math.min(JOINTS,boundary); i>=0; i--) {
+  for (let i=Math.min(JOINTS,boundary); i>=first; i--) {
     const b = bones[i], r = b.radius;
     if (r<.001) continue;
-    if (i===22 || i===75) legs(c,skin,b,t,flight.bank,i===75);
+    if (withLegs && (i===22 || i===75)) legs(c,skin,b,t,flight.bank,i===75);
     const next = bones[i===0 ? 1 : i-1];
     const step = hypot(b.x-next.x,b.y-next.y);
     c.save();
@@ -147,14 +172,14 @@ export function drawDragon(c, p, flight, bones) {
     if (skin.ink==="gold") gild(c,skin,b,i,t,flight);
     c.restore();
   }
-  head(c,p,bones,flight);
 }
 
 export function motes(c,p,flight,bones) {
   const t = flight.time;
   c.save();
   for (const v of p.flecks) {
-    const s = (v.s+.085*t)%1;
+    const phase=v.s+.085*t;
+    const s=phase-Math.floor(phase);
     const i = Math.floor(JOINTS*s);
     const b = bones[i], next = bones[i+1], f = JOINTS*s-i;
     const angle = b.angle + wrap(next.angle-b.angle)*f;

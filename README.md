@@ -32,7 +32,7 @@ canvas.setAttribute('role', 'img');
 canvas.setAttribute('aria-label', 'Cloud dragon');
 document.body.append(canvas);
 
-const player = LivingInk.mount(canvas, 'dragon', { ink: 'color' });
+const player = LivingInk.mount(canvas, 'dragon', { ink: 'sumi' });
 // player.dispose();  // call before removing the canvas
 ```
 
@@ -40,7 +40,9 @@ const player = LivingInk.mount(canvas, 'dragon', { ink: 'color' });
 
 ## Cloud dragon
 
-Mount `'dragon'` for a looping brush painting, or open the **Cloud Pass** habitat (`cloud-pass`) to see it wind between pines and swallows. The separate **Pearl flight** animates a single dragon drawing an entire group of pearls into its mouth. The detailed head, ink washes and gold are bundled with that player, so ordinary drawings load none of its artwork.
+The gallery, Studio, **Cloud Pass** habitat and `LivingInk.mount(canvas, 'dragon')` all use Yubai’s dragon. Its mane, antlers and whiskers flow independently as it coils within the frame. Choose **Sumi ink** (`ink: 'sumi'`, the default) for liquid ink or **Color** (`ink: 'color'`) for gold scales. Both work offline, including in **Copy HTML**.
+
+For a pearl catch and the transition from ink to gold, use **Pearl flight**. The same dragon intercepts a single pearl or gathers a whole group into its mouth.
 
 **Try the flight offline.** Download [dragon.html](dragon.html) as a raw file and open it. Append `#batch` to its file URL for seven pearls, `#compare` for the finishes or `#head` to inspect the flowing horns and whiskers. Press **T** to adjust the pearl count. The gallery also opens this study from the dragon card.
 
@@ -62,7 +64,7 @@ const player = await mountDragon(canvas, {
 });
 ```
 
-For a direct module download choose **Library → Cloud Dragon · Pearl flight → Module file** and import from `'./dragon.esm.js'` ([download](dist/dragon.esm.js)). Each flight lasts 3.45 seconds at normal speed. It plays once by default and starts on a still pose for reduced motion. Use `player.pause()`, `player.seek(1.1)` in seconds, `player.play()` to resume or replay and `player.dispose()` on removal.
+For a direct module download choose **Library → Cloud Dragon · Pearl flight → Module file** and import from `'./dragon.esm.js'` ([download](dist/dragon.esm.js)). Each flight lasts 6.25 seconds at normal speed. On the Archive route, the dragon releases the pearl at 2.42 seconds and glides steadily off the canvas as the pearl lands. It plays once by default and starts on a still pose for reduced motion. Use `player.pause()`, `player.seek(1.1)` in seconds, `player.play()` to resume or replay and `player.dispose()` on removal.
 
 | Option | Values |
 | --- | --- |

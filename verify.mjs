@@ -1,8 +1,14 @@
 // Run after build.mjs. No DOM, browser, network or installed packages required.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import { fingerprint } from './sources.mjs';
+import { stamps } from './src/dragon/art/stamps.js';
+import { JOINTS, poseSpine } from './src/dragon/flight.js';
+import { muzzle } from './src/dragon/grip.js';
+import { headFlow } from './src/dragon/head-flow.js';
+import { encounter, EXITS, TOSS_AT, LAND_AT, DURATION } from './src/dragon/encounter.js';
 import * as library from './dist/living-ink.esm.js';
 import { registerFixtures } from './test/fixtures.mjs';
 import { verifyBrush } from './test/brush.mjs';
@@ -33,7 +39,15 @@ const esm=await read('dist/living-ink.esm.js');
 const stamp=await fingerprint();
 assert.ok(html.includes(stamp)&&esm.includes(stamp),'Rebuild demo.html and library before testing');
 const embedded=JSON.parse(html.match(/^const DRAGON_FILES=(\{.+\});$/m)[1]);
-assert.equal(Object.keys(JSON.parse(embedded.art)).length,8);
+const paintings=JSON.parse(embedded.art);
+assert.equal(Object.keys(paintings).length,8);
+assert.deepEqual(Object.keys(stamps).sort(),Object.keys(paintings).sort());
+const stampHash=createHash('sha256');
+for(const name of Object.keys(stamps)){
+  stampHash.update(name).update(Buffer.from(paintings[name].split(',')[1],'base64'));
+}
+assert.ok((await read('src/dragon/art/stamps.js')).includes(stampHash.digest('hex')),
+  'Dragon art changed. Run node bake-dragon.mjs and rebuild.');
 for(const [key,path] of [['study','dragon.html'],['player','dist/dragon.esm.js']]){
   const standalone=await read(path);
   const bundled=Buffer.from(embedded[key],'base64').toString('utf8')
@@ -43,7 +57,35 @@ for(const [key,path] of [['study','dragon.html'],['player','dist/dragon.esm.js']
     path+' must work offline');
 }
 assert.equal(typeof (await import('./dist/dragon.esm.js')).mountDragon,'function');
-console.log('Cloud dragon OK · standalone flight and module match the gallery downloads');
+for(const kind of EXITS)for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+  const visit=encounter({kind,width,height});
+  const at=t=>visit.sample(t).flight.distance;
+  const start=kind==='archive'?TOSS_AT:1.8;
+  const speed=(at(start)-at(start-.1))/.1;
+  assert.ok(speed>0);
+  for(const t of [start+.25,LAND_AT,LAND_AT+.32,DURATION]){
+    assert.ok(Math.abs(at(t)-at(start)-speed*(t-start))<1e-7,kind+' changed pace on exit');
+  }
+  if(kind==='archive'){
+    const landed=visit.sample(LAND_AT);
+    assert.ok(!landed.pearl.visible && landed.tail>0 && !landed.done);
+  }
+  assert.ok(visit.sample(DURATION).tail<-8);
+}
+// A catalog pose must still use the pearl flight's spine, filaments and
+// mouth anchor, including after seeking backwards or into a turn.
+for(const t of [0,2.4,-.7,11,.61]){
+  const pose=L.pose('dragon',t,'turn',.4),{flight,bones}=pose.dragon;
+  assert.equal(bones.length,JOINTS+1);
+  assert.deepEqual(bones,poseSpine(flight));
+  assert.deepEqual(flight.motion,headFlow(flight));
+  const nose=muzzle(bones[0],flight),[x,y]=L.anchors(pose).mouth;
+  assert.ok(Math.hypot(x-253-pose.s.unit*nose.x,y-253-pose.s.unit*nose.y)<1e-6);
+  for(const [u,v] of pose.lines.flat()){
+    assert.ok(u>-28 && v>-28 && u<534 && v<534,'Clipped dragon guide');
+  }
+}
+console.log('Cloud dragon OK · shared spine, head and mouth, steady departures and matching offline downloads');
 assert.doesNotMatch(esm,/^import |\bimport\s*\(|data:image|document\.querySelector/m);
 assert.deepEqual(Object.keys(library).sort(),['Atmosphere','Creatures','Field','Habitats','LivingInk','MeshRig','Paper','Rig']);
 const originals=['sumi','ochre','swallow','crane','heron'];

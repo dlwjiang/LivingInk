@@ -1,7 +1,8 @@
 export const CONTACT = .9;
-export const DURATION = 3.45;
 export const TOSS_AT = 2.42;
-export const LAND_AT = DURATION-.12;
+export const LAND_AT = 3.33;
+// The pearl settles independently while the full spine glides off the sheet.
+export const DURATION = 6.25;
 export const HERO = CONTACT+.33;
 
 // A whole armful of pearls fits into a single breath. Stagger the arrivals,

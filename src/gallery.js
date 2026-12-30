@@ -165,7 +165,10 @@ function setGalleryInk(ink){
   gallery.ink=ink;
   for(const b of all('#galleryInk button'))b.setAttribute('aria-pressed',b.dataset.ink===ink);
   clearPortraits(true);
-  if(!inGallery())syncStudyUrl();
+  if(!inGallery()){
+    if(state.view!=='habitat'&&subjectOf(state.id).renderFrame)paintStudy();
+    syncStudyUrl();
+  }
 }
 function galleryFilter(){
   thumbnails();

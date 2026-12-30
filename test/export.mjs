@@ -164,6 +164,13 @@ async function exportsAndMotion(){
   const fox=$('#plates [data-id=fox]');
   $('#galleryInk [data-ink=color]').click();
   check(!gallery.renderer.cache.size&&!gallery.renderer.retained.size&&!gallery.portraits.size,'palette retained stale ink');
+  const dragon=$('#plates [data-id=dragon]');
+  paintPlate(dragon,null);
+  pixels(dragon.querySelector('canvas'),true);
+  dragon.querySelector('.copyHtml').click();
+  renderPastes([copied],['dragon'],true);
+  pixels(stillLife('dragon',{ink:'color',dark:false}),true);
+  pixels(stillLife('dragon',{ink:'sumi',dark:false}));
   paintPlate(fox,null);
   pixels(fox.querySelector('canvas'),true);
   check(settings.monochrome===0,'studio watercolor');

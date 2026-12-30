@@ -3,7 +3,7 @@ import {
   CATCH_HITSTOP_HOLD_SEC, CATCH_HITSTOP_RAMP_SEC, evalImpactSimAdvance,
   evalCatchRecoil, evalPearlPos, solvePearlTimeToY,
 } from "../core/pearl-motion.js";
-import { poseSpine } from "./flight.js";
+import { poseSpine, SPINE_LENGTH } from "./flight.js";
 import { heading, muzzle } from "./grip.js";
 
 const { atan2, cos, sin, hypot, min, max } = Math;
@@ -47,6 +47,12 @@ function rail(start, approach, depart, follow=[]) {
   return {at, points, entry:contact, turnEnd, exit:length-contact, end:points.at(-1)};
 }
 
+// Keep the shallow upper-left sweep below the pearl's steeper arc.
+function upperSweep(tx,ty,dx,dy,h) {
+  return [[tx-dx,ty-dy,tx*.57,ty-.008*h,tx*.38,ty-.02*h],
+          [tx*.19,ty-.032*h,0,.21*h,-4,.13*h]];
+}
+
 // World coordinates are measured in shoulder radii. Keep the same gestures
 // on phones, wide paper and narrow comparison panels.
 function course(kind, w, h, x, upper) {
@@ -62,7 +68,6 @@ function course(kind, w, h, x, upper) {
     const tx=x+(upper ? .17 : .04)*r, ty=upper ? y-min(.15*h,1.24*r) : y-.73*r;
     const dx=upper ? .43*r : .56*r;
     const dy=upper ? min(.39*r,.079*h)*(1-.6*landscape) : -.115*r;
-    const sweepY=ty+h*(.12*landscape-.026);
     // In landscape the tail can still be hanging across the throw.
     // Bring it in below that lane instead.
     const side=w>h*(upper ? 1 : 1.8);
@@ -78,10 +83,7 @@ function course(kind, w, h, x, upper) {
       rail:rail(side ? [-9,y-.45*r] : [edge-8*wide,-10],entry,[
         [x+.23*r,y+1.083*r,x+r,y+.65*r,x+r,y],
         [x+r,y-.56*r,tx+dx,ty+dy,tx,ty],
-      ],upper ? [
-        [tx-dx,ty-dy,tx*.57,sweepY+.012*h,tx*.38,sweepY],
-        [tx*.19,sweepY-.012*h,0,.20*h,-4,.13*h],
-      ] : [
+      ],upper ? upperSweep(tx,ty,dx,dy,h) : [
         [tx-dx,ty-dy,tx-.65*r,h*.47,tx-.93*r,h*.63],
         [tx-1.21*r,h*.79,w*.23,h*.86,w*.13,h+4],
       ]),
@@ -92,7 +94,6 @@ function course(kind, w, h, x, upper) {
     // Descend from the opposite side, then double back into the water.
     const y=h*.54;
     return {
-      turn:1.06,
       rail:rail([x+.81*r,-11],[
         [x+1.14*r,y-.38*r,x+1.00*r,y+.17*r,x+.62*r,y+.17*r],
         [x+.35*r,y+.17*r,x+.18*r,y+.12*r,x-.10*r,y],
@@ -104,7 +105,6 @@ function course(kind, w, h, x, upper) {
   }
   const y=h*.6;
   return {
-    turn:1.14,
     rail:rail([x-.72*r,h+12],[
       [x-1.12*r,y+.4*r,x-1.14*r,y-.25*r,x-.69*r,y-.25*r],
       [x-.33*r,y-.25*r,x-.21*r,y+.17*r,x+.11*r,y],
@@ -115,48 +115,53 @@ function course(kind, w, h, x, upper) {
   };
 }
 
-function travel(course, age, length) {
-  const {rail, turn} = course;
+// Integral of a smooth change in speed over the first `span` seconds.
+function ramp(t,span) {
+  if (t<=0) return 0;
+  if (t>=span) return t-.5*span;
+  const u=t/span;
+  return t*u*u*(1-.5*u);
+}
+
+// Fit the turn once. The last part of the turn and the entire departure
+// use one speed measured along the curve, including the offscreen plume.
+function pace({rail,turn},length,entryTime) {
+  const start=rail.entry*.17/entryTime;
+  const end=rail.exit+SPINE_LENGTH*length+10;
+  if (turn===undefined) {
+    // Sky and dive carry the pearl all the way out after the bite.
+    const ease=.65;
+    const glide=(end-start*ease*.5)/(DURATION-CONTACT-lostTime-ease*.5);
+    return {glide, distance:t=>start*t+(glide-start)*ramp(t,ease)};
+  }
+  const glide=(end-rail.turnEnd)/(DURATION-TOSS_AT);
+  const coast=min(.24,.15*rail.turnEnd/glide);
+  const span=turn-coast, arc=rail.turnEnd-glide*coast;
+  // Short intercepts may have very little room to bank. Limit the
+  // ramps so the middle of the turn always travels forward.
+  const ease=min(span*.5,arc/(start+glide));
+  const cruise=(arc-.5*ease*(start+glide))/(span-ease);
+  return {glide, distance:t=>t>=span ? rail.turnEnd+glide*(t-turn)
+    : start*t+(cruise-start)*ramp(t,ease)+(glide-cruise)*ramp(t-span+ease,ease)};
+}
+
+function travel(course, age) {
+  const {rail} = course;
   if (age<0) {
     const s=clamp(-age/CONTACT);
     return -rail.entry*s*(.17+.83*s**.6);
   }
-  const speed = rail.entry*.17/CONTACT;
-  const castSpeed=.48*rail.turnEnd/turn;
-  if (age<turn) {
-    const t=age/turn;
-    if (course.kind==="archive") {
-      // Gather speed through the outside of the curl, then ease into the
-      // nod so the tossed pearl can get clear of the face before it banks.
-      return mix(speed*age,rail.turnEnd+castSpeed*(age-turn),smooth(0,1,t));
-    }
-    return speed*age+(rail.turnEnd-speed*turn)*t*t;
-  }
-  // Accelerate through the follow-through, matching the speed at release.
-  // A full spine and its plume must cross the edge before the clock ends.
-  if (course.kind==="archive") {
-    const span=DURATION-TOSS_AT-.035;
-    const v0=castSpeed*span;
-    const s=clamp((age-turn)/span);
-    const distance=rail.exit-rail.turnEnd+46*length+10;
-    return rail.turnEnd+s*mix(v0,distance,s*(1.45-.45*s));
-  }
-  // Leave the tail time to flick into the sky or the water.
-  const span=DURATION-CONTACT-lostTime-.29-turn;
-  const v0=(2*rail.exit/turn-speed)*span;
-  const s=clamp((age-turn)/span);
-  const end=46*length+10;
-  return rail.exit + s*(v0+(end-v0)*s*(2-s));
+  return course.pace.distance(age);
 }
 
 // Reconstruct earlier poses on the flight path, even when seeking backwards.
 // Only the current frame needs the full spine.
-function helm(course, elapsed, length) {
+function helm(course, elapsed) {
   const delta = elapsed-CONTACT;
   const age = delta<0 ? delta : evalImpactSimAdvance(delta,CATCH_HITSTOP_HOLD_SEC,CATCH_HITSTOP_RAMP_SEC);
   const recoil = evalCatchRecoil(delta);
   const {rail} = course;
-  const d=travel(course,age,length)-.26*recoil;
+  const d=travel(course,age)-.26*recoil;
   const at = rail.at;
   const tangent=s=>{
     const a=at(s-.38), b=at(s+.38);
@@ -174,7 +179,7 @@ function helm(course, elapsed, length) {
 
 function skeleton(course, elapsed, length, wave, lastHit=CONTACT) {
   const {rail, kind} = course;
-  const {yaw,gaze,time,distance:d,tangent,age,delta,recoil}=helm(course,elapsed,length);
+  const {yaw,gaze,time,distance:d,tangent,age,delta,recoil}=helm(course,elapsed);
   const at=rail.at, head=at(d);
   const bank=clamp(wrap(tangent(d+1.4)-tangent(d-1.4))*.39,-.36,.36);
   // Keep the lips open for a whole breath. The small pulses settle into
@@ -187,7 +192,7 @@ function skeleton(course, elapsed, length, wave, lastHit=CONTACT) {
     view:{rx:Infinity, ry:Infinity}, trace:{at:s=>at(d-s)},
     grip:{delta, recoil, close},
     past(seconds) {
-      const prev=helm(course,elapsed-seconds,length);
+      const prev=helm(course,elapsed-seconds);
       return {angle:heading(prev),distance:prev.distance};
     },
   };
@@ -206,7 +211,8 @@ export function encounter({kind="archive", width, height, length=1, wave=1, flow
   const centre=from ? w*.5+clamp(.69*(from.x/unit-w*.5),-range,range) : w*.5;
   const inset=min(32,width*.08,height*.13);
   const sink=target ?? {x:inset,y:width<=880 ? inset : height-inset};
-  const path={...course(kind,w,h,centre,sink.y<height*.5), kind};
+  const route=course(kind,w,h,centre,sink.y<height*.5);
+  const path={...route,kind,pace:pace(route,length,CONTACT)};
   const socket=skeleton(path,CONTACT,length,wave).flight.grip.anchor;
   // Sample the exact release pose once. Seeking and dropped frames must
   // never change which point on the muzzle the free pearl leaves from.
@@ -244,7 +250,7 @@ export function encounter({kind="archive", width, height, length=1, wave=1, flow
     const done=t>=DURATION;
     const visible=!done && !submerged && (!tossed || t<LAND_AT) && (!held || pearl.y+pearl.r>-9);
     return {...state, pearl:{...pearl,held,visible}, done, t, kind, unit, w,h,
-      tail:state.left+state.bones.at(-1).behind, end:path.rail.end,
+      tail:state.left+state.bones.at(-1).behind, end:path.rail.end, glide:path.pace.glide,
       pulse:1-smooth(.022,.32,Math.abs(delta)),
       gild:age<0 ? -1 : smooth(.07,.87,age)*1.19};
   }

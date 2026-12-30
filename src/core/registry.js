@@ -45,7 +45,8 @@ function* paintLayers(id,options={},record=false){
     const b=new Paper.Brush(opts,seed,{record});
     draw(b,subject.spec);
     const finished=b.finish();
-    yield {part,label:subject.labels?.[part]??labels[part]??part,seed,source:finished,finished,steps:b.steps};
+    yield {part,label:subject.labels?.[part]??labels[part]??part,seed,source:finished,finished,steps:b.steps,
+      brush:subject.renderFrame?opts:undefined};
   }
 }
 function paint(id,options,record){return [...paintLayers(id,options,record)]}

@@ -177,8 +177,9 @@ const MeshRig=(()=>{
   }
   // The drawings live in 506 units. Leave 28 extra units around each
   // edge of a moving portrait for a fin, tail or bending twig at full reach.
+  const margin=28,span=506+margin*2;
   function portraitView(w,h=w,dpr=1){
-    return {center:[253,253],x:w/2,y:h/2,c:Math.min(w,h)/562,s:0,dpr};
+    return {center:[253,253],x:w/2,y:h/2,c:Math.min(w,h)/span,s:0,dpr};
   }
   function project(view,x,y){
     const fx=view.flip?-1:1;
@@ -191,6 +192,34 @@ const MeshRig=(()=>{
     for(let i=0;i<xy.length;i+=2){
       const x=(xy[i]-view.center[0])*fx,y=xy[i+1]-view.center[1];
       xy[i]=view.x+view.c*x-view.s*y;xy[i+1]=view.y+view.s*x+view.c*y;
+    }
+  }
+  // Some subjects paint directly along moving bones. Give each such actor
+  // one reusable sheet in painter's order. Both backends still apply the
+  // scene's projection, ink controls, blend and depth in the usual pass.
+  function frameLayer(subject,brush){
+    return {renderFrame:subject.renderFrame,brush,
+      mesh:{part:'body',xy:new Float32Array(8),uv:new Float32Array([0,0,1,0,0,1,1,1]),
+        indices:new Uint16Array([0,1,2,2,1,3])}};
+  }
+  function place(driver,layer,p,view,style){
+    if(!layer.renderFrame)return move(layer,p,view);
+    const side=Math.hypot(view.c,view.s)*span;
+    const size=side>768?1024:side>384?768:512;
+    const sheet=layer.source??=Paper.canvas(size);
+    if(sheet.width!==size)sheet.width=sheet.height=size;
+    const c=sheet.getContext('2d',{willReadFrequently:driver instanceof Software});
+    const scale=size/span;
+    c.setTransform(scale,0,0,scale,margin*scale,margin*scale);
+    c.clearRect(-margin,-margin,span,span);
+    layer.renderFrame(c,p,{monochrome:style?.monochrome,...layer.brush});
+    layer.fullW=506*scale;
+    layer.texW=layer.texH=size;
+    driver.updateTexture(layer,sheet);
+    const {xy,uv}=layer.mesh;
+    for(let i=0;i<8;i+=2){
+      const [x,y]=project(view,span*uv[i]-margin,span*uv[i+1]-margin);
+      xy[i]=x;xy[i+1]=y;
     }
   }
   class GPU{
@@ -985,6 +1014,7 @@ const MeshRig=(()=>{
         canvas.addEventListener('webglcontextlost',this.onLost=e=>{e.preventDefault();this.lost=true});
         canvas.addEventListener('webglcontextrestored',this.onRestore=()=>{
           this.driver=new GPU(gl);for(const layer of this.layers)layer.gpu=null;
+          if(this.live)this.live.gpu=null;
           this.lost=false;canvas.dispatchEvent(new Event('repaint'));
         });
       }else this.driver=new Software(canvas.getContext('2d'));
@@ -996,11 +1026,16 @@ const MeshRig=(()=>{
         this.canvas.removeEventListener('webglcontextrestored',this.onRestore);
       }
       for(const l of this.layers)this.driver.release(l);
+      if(this.live)this.driver.release(this.live);
+      this.live=null;
       this.layers=[];
       this.driver.dispose();
     }
-    set(id,layers){
+    set(id,layers,brush=layers[0]?.brush){
       for(const l of this.layers)this.driver.release(l);
+      if(this.live)this.driver.release(this.live);
+      const subject=LivingInk.getSubject(id);
+      this.live=subject.renderFrame&&brush ? frameLayer(subject,brush) : null;
       this.layers=layers.map(l=>prepare(id,l));
       // A flattened bird has a smaller stroke than the layered painting.
       // Bind its landmarks once so the overlay follows the same deformation
@@ -1023,14 +1058,15 @@ const MeshRig=(()=>{
     }
     draw(p,view,style){
       if(this.lost)return;
-      for(const l of this.layers)if(!l.hidden)move(l,p,view);
-      this.driver.render(this.layers,this.canvas.width,this.canvas.height,style);
+      const layers=this.live&&!p.rest?[this.live]:this.layers;
+      for(const l of layers)if(!l.hidden)place(this.driver,l,p,view,style);
+      this.driver.render(layers,this.canvas.width,this.canvas.height,style);
     }
     debug(ctx,p,view,dark){
       ctx.save();ctx.strokeStyle=dark?'#a7e2eb':'#325962';ctx.lineWidth=.68*view.dpr;ctx.globalAlpha=.47;
       ctx.beginPath();
       for(const l of this.layers){
-        if(l.hidden)continue;
+        if(l.hidden||l.renderFrame||this.live)continue;
         const {indices,xy}=l.mesh;
         const edges=l.mesh.edges??=wireEdges(indices);
         for(let i=0;i<edges.length;i+=2){
@@ -1071,7 +1107,9 @@ const MeshRig=(()=>{
       if(!layers){
         layers=this.retained.get(actor);
         if(layers)this.retained.delete(actor);
-        else{
+        else if(LivingInk.getSubject(actor.id).renderFrame){
+          layers=[frameLayer(LivingInk.getSubject(actor.id),actor.brush)];
+        }else{
           const art=actor.layers??LivingInk.paint(actor.id,actor.brush);
           layers=art.map(layer=>prepare(actor.id,layer));
         }
@@ -1120,7 +1158,7 @@ const MeshRig=(()=>{
       this.layers=[];
       for(const actor of [...actors].sort((a,b)=>a.z-b.z)){
         const layers=this.layersFor(actor);
-        for(const layer of layers)move(layer,actor.pose,actor.view);
+        for(const layer of layers)place(this.driver,layer,actor.pose,actor.view,style);
         this.layers.push(...layers);
       }
       this.driver.render(this.layers,this.canvas.width,this.canvas.height,style);

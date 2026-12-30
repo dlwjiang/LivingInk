@@ -1,83 +1,106 @@
 import { LivingInk } from '../core/registry.js';
-import { smooth } from '../core/math.js';
+import { clamp, mix, smooth } from '../core/math.js';
+import { poseSpine } from '../dragon/flight.js';
+import { legPose } from '../dragon/dragon.js';
+import { heading, muzzle } from '../dragon/grip.js';
+import { headFlow } from '../dragon/head-flow.js';
 import { sample } from './articulation.js';
 
-const {sin,cos,hypot,exp}=Math;
+const {sin,cos}=Math;
 
-// Two adjacent turns move in different directions. Blend the four
-// surrounding spine stations at bind time so the inside of each turn
-// keeps its thickness, even as the tail passes under the chin.
+// A bounded flight for the square sheet. Trace two opposing turns by
+// distance, as in Yubai's visitor study. Sampling a pose never advances
+// a clock, so a seek reconstructs the wake behind the whiskers as well.
+function portrait(time,amp,tilt,gaze,wind) {
+  const step=.08;
+  const tangent=(s,t)=>-.14-.63*sin(.52*s)*Math.exp(-s/21)
+    -2.78*(smooth(12,22,s)-smooth(29,39,s))+.61*smooth(37,45,s)
+    +amp*(.095*sin(1.27*t-.35*s)+.05*sin(1.67*t-.18*s)) + tilt*smooth(7,0,s);
+  const look=t=>.085*sin(1.38*t+.65)+gaze[1]*.12;
+  const head={x:6.38+amp*(.48*cos(time*1.19)+.31*gaze[0]),
+    y:-5.96+amp*(.47*sin(time*1.46)+.36*gaze[1])};
+  const points=[head];
+  const trace={at(s){
+    const end=Math.round(s/step);
+    for(let i=points.length;i<=end;i++){
+      const a=tangent((i-.5)*step,time),p=points[i-1];
+      points.push({x:p.x-step*cos(a),y:p.y-step*sin(a)});
+    }
+    return {...points[end]};
+  }};
+  const flight={
+    head,trace,time,length:1,wave:.78*amp,flow:1.15+.12*wind,
+    yaw:tangent(0,time),gaze:look(time),bank:.23*sin(time*1.54)+tilt,
+    distance:time*5,view:{rx:Infinity,ry:Infinity},
+    past(seconds){
+      const t=time-seconds;
+      return {angle:heading({yaw:tangent(0,t),gaze:look(t),time:t}),distance:t*5};
+    }
+  };
+  const bones=poseSpine(flight);
+  flight.motion=headFlow(flight);
+  return {flight,bones};
+}
+
 LivingInk.registerArchetype('coilingSpine',s=>{
-  const {axis,streams}=s;
-  const knots=axis.filter((_,i)=>i%5===0);
-  const normals=knots.map(([x,y],i)=>{
-    const a=knots[i-1]??[x,y],b=knots[i+1]??[x,y];
-    const dx=b[0]-a[0],dy=b[1]-a[1],d=hypot(dx,dy);
-    return [-dy/d,dx/d];
-  });
+  const sheet=({x,y})=>[s.center[0]+x*s.unit,s.center[1]+y*s.unit];
+  function anatomy({bones,flight}){
+    const base=bones[0],nose=muzzle(base,flight);
+    const c=cos(nose.angle),d=sin(nose.angle);
+    const local=({x,y})=>sheet({x:base.x+x*c*nose.sx-y*d*nose.sy,y:base.y+x*d*nose.sx+y*c*nose.sy});
+    const [far,near]=flight.motion.sides;
+    const end=bones.at(-1),angle=end.angle+.24*sin(flight.time*3.47)+.14*end.roll;
+    const paths={
+      body:bones.filter((_,i)=>i%4===0).map(sheet),
+      plume:[sheet(end),sheet({x:end.x-4.55*cos(angle),y:end.y-4.55*sin(angle)})],
+      face:[sheet(base),local({x:1.85,y:.51}),sheet(nose)],
+      antlers:far.horn.map(local),other:near.horn.map(local),
+      far:far.whisker.map(local),near:near.whisker.map(local),
+      mane:near.locks[0].map(local),
+    };
+    for(const i of [75,22])for(const side of [-1,1]){
+      const b=bones[i],{size,sy,root,elbow,wrist,angle}=legPose(b,flight.time,flight.bank,i===75,side);
+      const tip=[wrist[0]+1.38*cos(angle),wrist[1]+1.38*sin(angle)];
+      paths['paw'+i*side]=[root,elbow,wrist,tip].map(([x,y])=>sheet({
+        x:b.x+x*size*cos(b.angle)-y*sy*sin(b.angle),
+        y:b.y+x*size*sin(b.angle)+y*sy*cos(b.angle)
+      }));
+    }
+    return {paths,local};
+  }
+  const rest=portrait(0,1,0,[0,0],0),{paths,local}=anatomy(rest);
+  const anchors={mouth:[...paths.face[2],'face'],eye:[...paths.face[1],'face'],tail:[...paths.plume[0],'plume']};
+
+  // The ink itself follows the full 3D bones. Mesh consumers and the
+  // replay cursor bind to the closest segment of the corresponding guide.
   function bind(x,y,part){
-    const ranks=knots.map(([a,b],i)=>[i,(x-a)**2+(y-b)**2]).sort((a,b)=>a[1]-b[1]);
-    // Fade the least significant station to zero before it drops out.
-    let sum=0;
-    const weights=ranks.slice(0,4).map(([index,d])=>{
-      const w=exp((ranks[0][1]-d)/2400)*Math.max(.00001,1-d/ranks[4][1]);
-      sum+=w;
-      return [index,w];
-    });
-    for(const w of weights)w[1]/=sum;
-    const root=streams[part]?.[0]??s.jaw;
-    const dx=x-root[0],dy=y-root[1];
-    return {x,y,part,weights,dx,dy,u:smooth(1,125,hypot(dx,dy))};
+    const keys=part==='paws'?['paw75','paw-75','paw22','paw-22']:
+      part==='antlers'?['antlers','other']:[Object.hasOwn(paths,part)?part:'body'];
+    let best=Infinity,index=0,f=0,key;
+    for(const k of keys){
+      const line=paths[k];
+      for(let j=1;j<line.length;j++){
+        const [a,b]=line[j-1],dx=line[j][0]-a,dy=line[j][1]-b;
+        const t=clamp(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1));
+        const dist=(a+t*dx-x)**2+(b+t*dy-y)**2;
+        if(dist<best){best=dist;key=k;index=j-1;f=t}
+      }
+    }
+    return {x,y,part,key,index,f};
   }
-  function deform(p,v){
-    const {x,y,part,weights,u,dx,dy}=v;
-    let a=x,b=y;
-    for(const [i,w] of weights){
-      a+=w*p.shift[i][0];
-      b+=w*p.shift[i][1];
-    }
-    if(part==='body'||part==='scan')return [a,b];
-    const face=part!=='plume'&&part!=='paws';
-    if(face){
-      // Join the drifting neck at the cheek. The mouth, eyes, and the
-      // roots of the whiskers use the same turn before tips trail behind.
-      const k=smooth(242,317,x);
-      const ax=x-s.jaw[0],ay=y-s.jaw[1];
-      a+=k*(p.shift[0][0]+ax*(p.faceCos-1)-ay*p.faceSin-(a-x));
-      b+=k*(p.shift[0][1]+ax*p.faceSin+ay*(p.faceCos-1)-(b-y));
-    }
-    const t=p.time;
-    let angle=0;
-    if(part==='far'||part==='near'){
-      const side=part==='far'?-1:1;
-      angle=.21*sin(3.3*t-3*u+.6*side)+side*.075*cos(t*1.76-6*u);
-    }else if(part==='antlers')angle=.13*sin(t*2.7-2.7*u);
-    else if(part==='mane')angle=.16*sin(t*3.2-3*u+dy*.038);
-    else if(part==='plume')angle=.34*sin(t*2.8-1.8*u-1.2);
-    else if(part==='paws'){
-      const j=x<240?0:1,wrist=s.wrists[j];
-      const k=smooth(0,77,hypot(x-wrist[0],y-wrist[1]));
-      return [a+8*k*p.amp*cos(2*t+j*2),b+11*k*p.amp*sin(2*t+j*2)];
-    }
-    angle*=u*p.amp;
-    return [a+(cos(angle)-1)*dx-sin(angle)*dy,b+sin(angle)*dx+(cos(angle)-1)*dy];
+  function deform(p,{x,y,key,index:i,f}){
+    const a=paths[key],b=p.paths[key];
+    return [x+mix(b[i][0]-a[i][0],b[i+1][0]-a[i+1][0],f),
+      y+mix(b[i][1]-a[i][1],b[i+1][1]-a[i+1][1],f)];
   }
-  const debug={body:knots,...streams};
-  const guides=Object.entries(debug).map(([part,line])=>line.map(([x,y])=>bind(x,y,part)));
   function pose(p,extra){
-    const [wind]=sample(p,extra,'wind',s.jaw);
-    const t=p.time=p.t*1.05,amp=p.amp*p.flex;
-    const pitch=amp*(.133*sin(t*1.8)+.13*p.turn+.06*wind+.16*p.gaze[1]);
-    p.faceCos=cos(pitch);p.faceSin=sin(pitch);
-    p.shift=normals.map(([nx,ny],i)=>{
-      const u=i/(knots.length-1);
-      const phase=t*2.1-u*10.7;
-      const flick=sin(phase)*(.62+.38*u)+.16*sin(phase*2.1)+p.dart*.46;
-      const r=amp*(22+10*u)*flick;
-      return [r*nx+amp*(5*sin(t*1.6)+8*p.gaze[0]*(1-u)),
-        r*ny+amp*(6*cos(t*1.53)+8*p.gaze[1]*(1-u))];
-    });
-    p.lines=guides.map(line=>line.map(v=>p.rest?[v.x,v.y]:deform(p,v)));
+    const wind=clamp(sample(p,extra,'wind',paths.face[0])[0],-1,1);
+    const amp=clamp(p.amp*p.flex/.87,0,1.32);
+    const tilt=clamp(amp*(p.turn*.14+wind*.07),-.27,.27);
+    p.dragon=p.rest?rest:portrait(p.t,amp,tilt,p.gaze,wind);
+    p.paths=p.rest?paths:anatomy(p.dragon).paths;
+    p.lines=Object.entries(p.paths).map(([key,line])=>key==='body'||line.length<6?line:
+      line.filter((_,i)=>i%5===0||i===line.length-1));
   }
-  return {primary:'body',anchors:{mouth:[...s.mouth,'face'],eye:[369,121,'face'],tail:[...axis.at(-1),'plume']},bind,pose,deform};
+  return {primary:'body',anchors,bind,pose,deform,rest,paths,local};
 });

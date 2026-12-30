@@ -8,9 +8,16 @@ square with y down, and angles are radians unless marked otherwise.
 
 ## Cloud dragon
 
-The gallery subject in `src/catalog/fauna/dragon.js` uses the coiling spine rig in
-`src/rigs/coiling-spine.js`. Its layers follow the same paint, pose, export and
-habitat paths as the other subjects. The `cloud-pass` preset places it in a scene.
+The gallery dragon and the pearl flight share the spine, head currents and
+paint passes in `src/dragon/`. The coiling spine rig in `src/rigs/coiling-spine.js`
+samples a bounded trail from time alone. A seek reconstructs the delayed
+motion of the whiskers, horns and mane as well as the spine and paws.
+
+`src/catalog/fauna/dragon.js` records the still pose in eight layers for
+stroke playback, thumbnails and PNG export. Its `renderFrame` draws the moving
+bones into one reusable transparent sheet. The normal scene compositor places
+that sheet in depth order and applies the ink controls on WebGL2 and Canvas2D.
+The `cloud-pass` preset uses the same drawing.
 
 The larger pearl flight has its own entry point, `living-ink/dragon`.
 `src/dragon/player.js` mounts it on a transparent canvas. The interactive study
@@ -18,14 +25,19 @@ in `src/dragon/studio.js` adds its own paper, controls and comparison views.
 `encounter.js` drives the head and spine. `intake.js` bends each throw into the
 moving mouth on a staggered schedule shared with `timing.js`. The Archive
 flight samples the muzzle at `TOSS_AT` and carries the last visible pearl
-along a separate arc to the target at `LAND_AT`. Change the four
-pairs of painted parts in `src/dragon/art/` to update both players.
+along a separate arc to the target at `LAND_AT`.
+
+After changing the head, paws or plume in `src/dragon/art/`, run
+`node bake-dragon.mjs` and rebuild. The baker uses local Chrome (or
+`CHROME_PATH`) to derive `stamps.js` from the eight WebPs. It keeps coverage,
+luminance and gold highlights so workers and embedded players can paint
+synchronously. Normal builds use the checked-in stamps and need no browser.
 
 `build-dragon.mjs` supplies the virtual `./art.js` module at build time.
 The offline gallery embeds one shared art table and reconstructs the standalone
 study or the module when requested. The hosted gallery loads the separate
-files on demand. The main drawing library contains neither the flight nor its
-images.
+files on demand. The main drawing library includes the compact stamps. The
+full-resolution WebPs and pearl choreography belong to the flight entry point.
 
 ## Where to work
 

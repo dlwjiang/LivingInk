@@ -11,9 +11,10 @@ export function mount(canvas,id,{ink='sumi',dark=false,autoplay,forceCPU=false,s
   if(!Number.isFinite(speed)||speed<0)throw RangeError('Invalid playback speed');
   players.get(canvas)?.dispose();
   const scale=Math.min(2,Math.max(1,Math.min(canvas.width,canvas.height)/506));
-  const layers=LivingInk.paint(id,{dark,ink,scale});
+  const brush={dark,ink,scale};
+  const layers=LivingInk.getSubject(id).renderFrame?[]:LivingInk.paint(id,brush);
   const renderer=new MeshRig.Renderer(canvas,forceCPU);
-  renderer.set(id,layers);
+  renderer.set(id,layers,brush);
   const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
   let playing=autoplay??!preference.matches,disposed=false,visible=true;
   let seconds=0,previous=null,frame=0;

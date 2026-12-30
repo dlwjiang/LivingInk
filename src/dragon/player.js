@@ -1,4 +1,4 @@
-// Optional entry point. No dragon artwork is loaded by the gallery library.
+// Optional pearl choreography and full-resolution dragon paintings.
 import { dragonParts } from './art.js';
 import { DURATION, HERO, EXITS, encounter } from './encounter.js';
 import { burst } from './intake.js';

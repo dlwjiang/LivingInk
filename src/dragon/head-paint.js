@@ -112,11 +112,12 @@ function horn(c,p,line,side,phase,tide,fork,small) {
   }
 }
 
-function mane(c,p,side,locks,motion) {
+function mane(c,p,side,locks,motion,mark) {
   const {phase,small}=motion;
   const ink=p.brush;
   for (let j=0;j<locks.length;j++) {
-    const line=locks[j],width=.46-.022*j;
+    if (mark && mark.index!==j) continue;
+    const line=trace(locks[j],mark),width=.46-.022*j;
     for (let i=0;i<line.length;i++) {
       const b=line[i],u=b.u;
       const pressure=.53+.44*sin(PI*u**.7)+.26*sin(11*u-phase+j*1.96);
@@ -136,28 +137,43 @@ function mane(c,p,side,locks,motion) {
   }
 }
 
-function face(c,p,motion) {
-  for (const {side,locks} of motion.sides) mane(c,p,side,locks,motion);
-  for (const {side,horn:main,forks} of motion.sides) {
+function trace(line,mark) {
+  return mark?.progress<1 ? line.slice(0,Math.max(2,Math.ceil(line.length*mark.progress))) : line;
+}
+
+function face(c,p,motion,mark) {
+  const sides=mark?.side ? motion.sides.filter(s=>s.side===mark.side) : motion.sides;
+  if (!mark || mark.part==='mane') for (const {side,locks} of sides) mane(c,p,side,locks,motion,mark);
+  if (!mark || mark.part==='antlers') for (const {side,horn:main,forks} of sides) {
     const phase=motion.phase+side, tide=motion.t*.88+side*.37;
-    for(const branch of forks) horn(c,p,branch,side,phase,tide,true,motion.small);
-    horn(c,p,main,side,phase,tide,false,motion.small);
+    for(let i=0;i<forks.length;i++) if(!mark || mark.index===i)
+      horn(c,p,trace(forks[i],mark),side,phase,tide,true,motion.small);
+    if(!mark || mark.index===forks.length) horn(c,p,trace(main,mark),side,phase,tide,false,motion.small);
   }
   c.globalAlpha=1;
-  c.drawImage(p.head,-4.13,-2.91,7.45,7.45*p.head.height/p.head.width);
-  for (const {side,whisker:line} of motion.sides) whisker(c,p,line,side,motion);
+  if (!mark || mark.part==='face') {
+    if(mark?.progress<1){
+      c.beginPath();
+      c.rect(-2,-3,5.4*mark.progress,6.2);
+      c.clip();
+    }
+    c.drawImage(p.head,-4.13,-2.91,7.45,7.45*p.head.height/p.head.width);
+  }
+  if(!mark || mark.part==='far' || mark.part==='near') for (const {side,whisker:line} of sides) {
+    whisker(c,p,trace(line,mark),side,motion);
+  }
   c.globalAlpha=1;
 }
 
-export function head(c,p,bones,flight) {
+export function head(c,p,bones,flight,mark) {
   const b=bones[0], nose=muzzle(b,flight);
-  const motion=headFlow(flight);
+  const motion=flight.motion??headFlow(flight);
   const matrix=c.getTransform();
   motion.small=Math.hypot(matrix.a,matrix.b)<18;
   c.save();
   c.translate(b.x,b.y);
   c.rotate(nose.angle);
   c.scale(nose.sx,nose.sy);
-  paintHead(c,p,flight,nose,(ctx,ink)=>face(ctx,ink,motion));
+  paintHead(c,p,flight,nose,(ctx,ink)=>face(ctx,ink,motion,mark));
   c.restore();
 }
