@@ -29,8 +29,8 @@ require('./player.js').mount(canvas, ${JSON.stringify(id)}, options);
 })();`;
   return canvas.outerHTML+'\n<script>\n'+script.replace(/<\/script/gi,'<\\/script')+'\n</'+'script>';
 }
-function moduleExample(id,options){
-  return `import { LivingInk } from './living-ink.esm.js';
+function moduleExample(id,options,source='./living-ink.esm.js'){
+  return `import { LivingInk } from '${source}';
 
 const canvas = document.createElement('canvas');
 canvas.width = canvas.height = 512;
@@ -38,7 +38,9 @@ canvas.style.cssText = 'width: 280px; max-width: 100%; height: auto;';
 canvas.setAttribute('role', 'img');
 canvas.setAttribute('aria-label', ${JSON.stringify(subjectOf(id).name)});
 document.body.append(canvas);
-const player = LivingInk.mount(canvas, '${id}', ${JSON.stringify(options)});
+const player = LivingInk.mount(canvas, '${id}', {
+  ink: '${options.ink}', dark: ${options.dark}
+});
 
 // player.pause(); player.play(); player.seek(1.5);
 // Call player.dispose() when removing the canvas.`;
@@ -159,4 +161,99 @@ function initReuse(){
   };
   $('#copyFile').onclick=copySelected;
   $('#saveFile').onclick=()=>saveSelected().catch(()=>$('#useStatus').textContent='Could not save this file. Try copying it instead.');
+}
+
+// The offline gallery carries the entire flight. The hosted studio only
+// loads its artwork when somebody opens or saves the flight.
+function dragonFile(kind){
+  const bytes=Uint8Array.from(atob(DRAGON_FILES[kind]),ch=>ch.charCodeAt(0));
+  return new TextDecoder().decode(bytes).replace('__DRAGON_ART__',()=>DRAGON_FILES.art);
+}
+function openDragonFlight(){
+  if(!DRAGON_FILES){
+    window.open('./dragon.html#batch','_blank','noopener,noreferrer');
+    return;
+  }
+  const url=URL.createObjectURL(new Blob([dragonFile('study')],{type:'text/html;charset=utf-8'}));
+  window.open(url+'#batch','_blank','noopener,noreferrer');
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+function flightExample(npm){
+  const source=npm?'living-ink/dragon':'./dragon.esm.js';
+  return `import { mountDragon } from '${source}';
+
+const canvas = document.createElement('canvas');
+canvas.width = 960;
+canvas.height = 560;
+canvas.style.cssText = 'width: 100%; height: auto;';
+canvas.setAttribute('role', 'img');
+canvas.setAttribute('aria-label', 'Dragon catching pearls');
+document.body.append(canvas);
+const player = await mountDragon(canvas, {
+  pearls: 7, finish: 'reveal', exit: 'archive'
+});
+
+// player.play();  // replay the flight
+// player.dispose();`;
+}
+
+function initLibraryGuide(){
+  const dialog=$('#library'),subject=$('#exampleSubject'),code=$('#libraryCode');
+  const status=$('#libraryStatus'),install=$('#installCommand');
+  const methods=all('#installMethods button');
+  let method='npm';
+  for(const entry of catalog){
+    subject.add(new Option(entry.name,entry.id));
+    if(entry.id==='dragon')subject.add(new Option('Cloud Dragon · Pearl flight','flight'));
+  }
+  $('#readDocs').setAttribute('href',$('#sourceLink').href+'#install');
+  function update(){
+    const npm=method==='npm',flight=subject.value==='flight';
+    $('#installPackage').hidden=!npm;
+    $('#installFile').hidden=npm;
+    $('#downloadModule span').textContent=flight?'Save dragon.esm.js':'Save living-ink.esm.js';
+    for(const b of methods)b.setAttribute('aria-pressed',b.dataset.install===method);
+    code.value=flight?flightExample(npm):moduleExample(subject.value,exportOptions(),npm?'living-ink':'./living-ink.esm.js');
+    code.scrollTop=0;
+    status.textContent='';
+  }
+  async function copy(el,message){
+    try{
+      await navigator.clipboard.writeText(el.value??el.textContent);
+      status.textContent=message;
+    }catch{
+      if(el===code){code.focus();code.select()}
+      else{
+        const range=document.createRange(),selection=window.getSelection();
+        range.selectNodeContents(el);
+        selection.removeAllRanges();selection.addRange(range);
+      }
+      status.textContent='Copy the selected text with your keyboard.';
+    }
+  }
+  for(const b of methods)b.onclick=()=>{method=b.dataset.install;update()};
+  $('#libraryLink').onclick=()=>{
+    const filtered=$('#plates article:not([hidden])');
+    const example=new URLSearchParams(location.search).get('library');
+    subject.value=example==='flight'||subjectOf(example)?example:filtered?.dataset.id||state.id;
+    update();
+    dialog.showModal();
+  };
+  subject.onchange=update;
+  $('#copyCommand').onclick=()=>copy(install,'Install command copied.');
+  $('#copyExample').onclick=()=>copy(code,'JavaScript copied.');
+  $('#downloadModule').onclick=()=>{
+    const flight=subject.value==='flight';
+    if(flight&&!DRAGON_FILES){
+      const a=document.createElement('a');
+      a.setAttribute('href','/dragon.esm.js');
+      a.download='dragon.esm.js';
+      a.click();
+    }else{
+      downloadInk(flight?'dragon.esm.js':'living-ink.esm.js',
+        new Blob([flight?dragonFile('player'):moduleFile()],{type:'text/javascript'}));
+    }
+  };
+  $('#closeLibrary').onclick=()=>dialog.close();
 }

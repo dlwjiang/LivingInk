@@ -1,0 +1,163 @@
+<!doctype html>
+<!-- Generated from src/dragon by node build.mjs. -->
+<html lang="en" data-theme="dawn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f4ec">
+<title>Living Ink · Cloud dragon</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<main id="scene" data-study="catch">
+  <div id="valley" aria-hidden="true"></div>
+  <canvas id="flight" aria-label="An ink dragon follows a pearl. Drag to steer or use the arrow keys." tabindex="0"></canvas>
+  <section id="today" aria-label="Sample Today page" hidden>
+    <div class="day-title"><h2>Today</h2><span id="date"></span></div>
+    <h3><i></i>Now</h3>
+    <button class="task" aria-pressed="false"><i></i><span>Sketch the courtyard</span></button>
+    <button class="task" aria-pressed="false"><i></i><span>Send notes to Mei</span></button>
+    <h3><i></i>Later</h3>
+    <button class="task" aria-pressed="false"><i></i><span>Pick up tea on the way home</span></button>
+  </section>
+  <header class="chrome">
+    <div class="brand">
+      <svg class="seal" viewBox="0 0 44 44" aria-hidden="true">
+      <path fill="currentColor" d="M32 6C23-1 5 5 3 20c-2 15 13 23 25 20C43 36 47 17 34 9 45 25 33 39 18 34 4 30 8 10 23 8c5-1 7 0 10 1l-5-3 6 2Z"/>
+      <path d="M35 11C50 27 32 46 15 38M19 3C3 6-3 28 13 37M11 26C7 15 20 6 29 10" stroke="currentColor" stroke-width=".85" fill="none"/>
+      <circle cx="30.5" cy="14" r="4" fill="var(--red)"/>
+    </svg>
+      <h1>Cloud dragon</h1>
+    </div>
+    <nav id="studies" class="switch" aria-label="Study">
+      <button data-study="flight" aria-pressed="false">Free flight</button>
+      <button data-study="catch" aria-pressed="true">Pearl catch</button>
+      <button data-study="compare" aria-pressed="false">Compare</button>
+    </nav>
+    <div class="views">
+      <div class="switch" role="group" aria-label="Scene">
+        <button id="landscape" aria-pressed="true" title="Landscape">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18l6.6-11 5 8m-1.5-2.5 3.6-5.6L22 18H2m4.1-6.9 2.4 1.4 2.7-1.4"/><circle cx="12.3" cy="4.5" r="1.15" fill="currentColor" stroke="none"/></svg>
+          <span>Landscape</span>
+        </button>
+        <button id="page" aria-pressed="false" title="Sample Today page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h5M8 12h8M8 16h6"/></svg>
+          <span>Today</span>
+        </button>
+      </div>
+      <button id="night" class="icon" aria-label="Switch to dusk" title="Switch to dusk (D)">
+        <svg viewBox="0 0 24 24" class="moon" aria-hidden="true"><path d="M20.6 14.2A9 9 0 0 1 9.8 3.4 9 9 0 1 0 20.6 14.2Z"/></svg>
+        <svg viewBox="0 0 24 24" class="sun" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.2 2.2m11.2 11.2 2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2"/></svg>
+      </button>
+      <button id="focus" class="icon" aria-label="Hide controls" title="Hide controls (F)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+      </button>
+    </div>
+  </header>
+  <button id="restore" class="icon" aria-label="Show controls" title="Show controls (Esc)" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg>
+  </button>
+  <div id="finish-strip" class="chrome">
+    <div id="finishes" class="pigments" role="group" aria-label="Dragon finish">
+      <button data-ink="ink" aria-pressed="false"><i></i>Pure ink</button>
+      <button data-ink="gold" aria-pressed="false"><i></i>Gold leaf</button>
+      <button data-ink="reveal" aria-pressed="true"><i></i>Ink to gold</button>
+    </div>
+    <div id="compare-by" class="switch" role="group" aria-label="Compare by" hidden>
+      <button data-compare="finish" aria-pressed="true">Finishes</button>
+      <button data-compare="exit" aria-pressed="false">Exits</button>
+    </div>
+  </div>
+  <div id="triptych" role="group" aria-label="Open one variation" hidden>
+    <button></button><button></button><button></button>
+  </div>
+  <button id="again" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 1 1 .8 8M4 4v6h6"/></svg>
+    Drop another pearl
+  </button>
+  <footer class="chrome">
+    <p id="hint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 13V5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v3-1.5a1.5 1.5 0 0 1 3 0v2.3-1a1.5 1.5 0 1 1 3 0V15c0 3.6-1.9 6-5.5 6h-2.3c-2.7 0-3.6-.8-5.6-3.4l-3.3-4.3c-1.3-1.8.4-3.2 2-2.1L8.5 13Z"/></svg>
+      <span>Drag anywhere to guide the pearl</span>
+    </p>
+    <p id="drop-hint" hidden>Check a task to release its pearl</p>
+    <div id="timeline">
+      <button id="replay" title="Replay from the start (R)" aria-label="Replay from the start">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 1 1 .8 8M4 4v6h6"/></svg>
+      </button>
+      <button id="contact" title="Pause at contact (C)" aria-label="Pause at contact">Catch</button>
+      <div id="track">
+        <input aria-label="Inspect pearl catch" id="scrub" type="range" min="0" max="3.45" step=".001" value="0">
+        <span aria-hidden="true"></span>
+        <span id="toss-mark" aria-hidden="true"></span>
+      </div>
+      <button id="toss" title="Pause at the Archive toss (X)" aria-label="Pause at the Archive toss">Toss</button>
+      <output id="time" for="scrub" aria-live="off">0.00 s</output>
+      <button id="loop" title="Loop animation (L)" aria-label="Loop animation" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a4 4 0 0 1 4-4h12m-3-3 3 3-3 3M20 13v2a4 4 0 0 1-4 4H4m3 3-3-3 3-3"/></svg>
+      </button>
+    </div>
+    <div id="dock">
+      <button id="pause" class="icon" aria-label="Pause" title="Pause (Space)">
+        <svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10m6-10v10" stroke-width="2.6"/></svg>
+        <svg class="play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.8q0-1.4 1.3-.7l8 5.1q1.1.8 0 1.6l-8 5.1Q6 16.6 6 15.2Z" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <div id="exits" role="group" aria-label="Pearl catch">
+        <button data-exit="sky" aria-pressed="false" title="Catch the pearl and climb (1)">
+          <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M3 19C1 4 17 20 18 12S9 5 19 3L26 2"/><circle cx="23.6" cy="10.8" r="1.9"/></svg>Skyward
+        </button>
+        <button data-exit="archive" aria-pressed="true" title="Toss the pearl into Archive while leaving (2)">
+          <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M26 13C21 1 8 1 8 12M4 14v5h8v-5M3 14h10"/><circle cx="13.5" cy="5.4" r="1.9"/></svg>Archive
+        </button>
+        <button data-exit="dive" aria-pressed="false" title="Catch the pearl and dive (3)">
+          <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M3 2C4 18 22-7 22 7C22 11 15 11 15 16M9 14C-6 16 14 22 24 18Q31 15 21 14"/><circle cx="10" cy="10" r="1.8"/></svg>Deep dive
+        </button>
+      </div>
+      <div id="paths" role="group" aria-label="Flight" hidden>
+        <button data-path="curl" aria-pressed="true" title="Page curl (1)">
+          <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M2 15C5 3 12 3 14 12s9 7 13-6"/><circle cx="27" cy="6" r="2"/></svg>Page curl
+        </button>
+        <button data-path="coil" aria-pressed="false" title="Coil (2)">
+          <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M28 10c0 6-5 9-13 9C1 19 0 3 14 3c11 0 11 11 1 11-5 0-5-5-1-5"/><circle cx="14" cy="9" r="1.8"/></svg>Coil
+        </button>
+        <button data-path="eight" aria-pressed="false" title="Figure eight (3)">
+          <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M27 11C27 3 20 4 15 11S3 19 3 11s7-7 12 0 12 8 12 0"/><circle cx="27" cy="11" r="1.8"/></svg>Figure eight
+        </button>
+        <button data-path="head" aria-pressed="false" title="Follow the head (4)">
+          <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M18 15l5 5M20 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM8 11c2-6 5 4 9-2"/><circle cx="17" cy="9" r="1.5"/></svg>Close-up
+        </button>
+      </div>
+      <button id="tune" aria-controls="settings" aria-expanded="false" aria-label="Tune the dragon" title="Tune the dragon (T)">
+        <span id="rate">1×</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
+      </button>
+    </div>
+    <section id="settings" aria-label="Dragon settings" hidden>
+      <div class="section"><h2>Flight settings</h2>
+        <button id="reset">Reset</button>
+      </div>
+      <div id="swatches" class="pigments" role="group" aria-label="Pigment">
+        <button data-ink="jade" aria-pressed="false"><i></i>Jade</button>
+        <button data-ink="ink" aria-pressed="true"><i></i>Pure ink</button>
+        <button data-ink="gold" aria-pressed="false"><i></i>Gold leaf</button>
+        <button data-ink="amber" aria-pressed="false"><i></i>Ochre</button>
+      </div>
+      <label for="speed">Speed<input id="speed" type="range" min=".25" max="2" step=".05" value="1"><output for="speed"></output></label>
+      <label for="length">Length<input id="length" type="range" min=".65" max="1.4" step=".05" value="1"><output for="length"></output></label>
+      <label for="wave">Wave<input id="wave" type="range" min="0" max="1.65" step=".05" value="1"><output for="wave"></output></label>
+      <label for="flow" title="How freely the horns, mane and whiskers move">Ink flow<input id="flow" type="range" min=".25" max="1.65" step=".05" value="1"><output for="flow"></output></label>
+      <label for="pearls">Pearls<input id="pearls" type="range" min="1" max="24" step="1" value="1"><output for="pearls"></output></label>
+      <div class="section lower">
+        <label for="trail"><input id="trail" type="checkbox">Show flight path</label>
+        <button id="restart" title="Return to the opening pose (R)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 1 1 .8 8M4 4v6h6"/></svg>Restart
+        </button>
+      </div>
+    </section>
+  </footer>
+  <p id="error" role="alert" hidden>The dragon couldn’t load. Reopen the complete playground file.</p>
+</main>
+<script>/* STUDIO */</script>
+
+</body>
+</html>

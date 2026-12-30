@@ -52,6 +52,8 @@ for (const file of (await readdir(at('web/'))).sort()) {
 // 3. Copy standalone library and offline single-file demo for direct downloads
 await copyFile(at('dist/living-ink.esm.js'), at('site/living-ink.esm.js'));
 await copyFile(at('demo.html'), at('site/demo.html'));
+await copyFile(at('dragon.html'), at('site/dragon.html'));
+await copyFile(at('dist/dragon.esm.js'), at('site/dragon.esm.js'));
 
 // 4. Copy hashed reference PNGs (lazy-loaded on demand in web build)
 const imageSources = {
@@ -100,6 +102,7 @@ await bundle.close();
 const js = `(function(){
 "use strict";
 const ASSETS=${JSON.stringify(webAssets)};
+const DRAGON_FILES=null;
 const PLAYER_CHUNKS=${JSON.stringify(await portable(players))};
 function createLibrary(){
 ${chunk.code}
@@ -294,14 +297,14 @@ const manifest = {
     {
       name: 'Interactive Habitats',
       short_name: 'Habitats',
-      description: 'Open Lotus Pond and 7 other live ink habitats',
+      description: `Open Lotus Pond and ${habitats.length-1} other live ink habitats`,
       url: '/?habitat=lotus-pond',
       icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
     },
     {
       name: 'Watercolor Gallery',
       short_name: 'Watercolor',
-      description: 'Browse all 36 studies in original mineral watercolor pigments',
+      description: `Browse all ${subjects.length} studies in original mineral watercolor pigments`,
       url: '/?ink=color',
       icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
     },
@@ -319,6 +322,7 @@ await writeFile(at('site/manifest.webmanifest'), JSON.stringify(manifest, null, 
 // 8. Offline-capable Service Worker (versioned per source fingerprint)
 const precacheUrls = [
   '/',
+  '/dragon.html',
   '/manifest.webmanifest',
   '/favicon.svg',
   '/icon-192.png',
@@ -350,16 +354,20 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin || url.pathname.startsWith('/_vercel/insights/')) return;
 
   if (request.mode === 'navigate') {
+    // Keep the studio shell separate from standalone downloads, including
+    // clean URLs which omit the trailing .html on the hosted site.
+    const key = url.pathname === '/dragon' || url.pathname === '/dragon.html' ? '/dragon.html'
+      : url.pathname === '/' || url.pathname === '/index.html' ? '/' : url.pathname;
     event.respondWith(
       fetch(request)
         .then(res => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then(cache => cache.put('/', copy));
+            caches.open(CACHE).then(cache => cache.put(key, copy));
           }
           return res;
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match(key))
     );
     return;
   }
@@ -422,9 +430,10 @@ Sitemap: ${sitemapOrigin}/sitemap.xml
 `;
 await writeFile(at('site/robots.txt'), robotsTxt);
 
-// 10. sitemap.xml (root + 36 species + 8 habitats)
+// 10. sitemap.xml (root, species and habitats)
 const sitemapEntries = [
   { loc: sitemapOrigin + '/', priority: '1.0', changefreq: 'weekly' },
+  { loc: sitemapOrigin + '/dragon', priority: '0.8', changefreq: 'monthly' },
   ...subjects.map(s => ({ loc: `${sitemapOrigin}/?species=${encodeURIComponent(s.id)}`, priority: '0.8', changefreq: 'monthly' })),
   ...habitats.map(h => ({ loc: `${sitemapOrigin}/?habitat=${encodeURIComponent(h.id)}`, priority: '0.8', changefreq: 'monthly' })),
 ];
@@ -444,6 +453,8 @@ const llmsTxt = `# Living Ink Studio
 
 - [Interactive Gallery](${urlOf('/')}): Browse all ${subjects.length} live studies in Sumi ink or Watercolor on Dawn Paper or Aizome Nocturne.
 - [Full Technical & Catalog Reference](${urlOf('/llms-full.txt')}): Complete catalog of all ${subjects.length} subject IDs, ${archetypes.length} rigs, ${habitats.length} habitats, URL parameters, and JavaScript API.
+- [Source and install instructions](https://github.com/dlwjiang/LivingInk#install)
+- [Cloud dragon flight](${urlOf('/dragon.html')}#batch) and [optional player](${urlOf('/dragon.esm.js')}).
 - [Browser ES Module](${urlOf('/living-ink.esm.js')}): Zero-dependency ESM library (\`LivingInk.mount(canvas, id, options)\`).
 - [Offline Single-File Gallery](${urlOf('/demo.html')}): Self-contained HTML download that runs completely offline.
 
@@ -497,6 +508,8 @@ ${archetypes.map(a => `- **${rigTitle(a)}** (\`${a}\`)`).join('\n')}
 ${habitats.map(h => `| \`${h.id}\` | ${h.name} | ${h.summary || ''} | ${urlOf('/?habitat=' + encodeURIComponent(h.id))} |`).join('\n')}
 
 ## JavaScript Usage
+
+Install from [GitHub](https://github.com/dlwjiang/LivingInk) with \`npm install github:dlwjiang/LivingInk\` and import from \`living-ink\`. For a local file, save the browser module beside this example.
 
 \`\`\`html
 <canvas id="fox" width="512" height="512" style="width: 260px; max-width: 100%; height: auto"

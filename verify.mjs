@@ -14,7 +14,9 @@ const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)];
 assert.equal(scripts.length,1);
 assert.equal(scripts[0][1].trim(),'');
 new vm.Script(scripts[0][2],{filename:'demo.html'});
-assert.doesNotMatch(html,/<[^>]*\s(?:src|href|srcset)\s*=|\burl\s*\(|@import\b|\bfetch\s*\(|XMLHttpRequest|\bimport\s*\(|https?:\/\//i);
+const repoLink='href="https://github.com/dlwjiang/LivingInk"';
+assert.ok(html.includes(repoLink),'Missing GitHub navigation');
+assert.doesNotMatch(html.replace(repoLink,''),/<[^>]*\s(?:src|href|srcset)\s*=|\burl\s*\(|@import\b|\bfetch\s*\(|XMLHttpRequest|\bimport\s*\(|https?:\/\//i);
 assert.ok(Buffer.byteLength(html)<5*1024*1024);
 const pngs=[...html.matchAll(/data:image\/png;base64,([A-Za-z0-9+/=]+)/g)];
 assert.equal(pngs.length,6);
@@ -30,6 +32,18 @@ const {Rig:R,MeshRig:MProj,LivingInk:L,Field,Habitats}=library;
 const esm=await read('dist/living-ink.esm.js');
 const stamp=await fingerprint();
 assert.ok(html.includes(stamp)&&esm.includes(stamp),'Rebuild demo.html and library before testing');
+const embedded=JSON.parse(html.match(/^const DRAGON_FILES=(\{.+\});$/m)[1]);
+assert.equal(Object.keys(JSON.parse(embedded.art)).length,8);
+for(const [key,path] of [['study','dragon.html'],['player','dist/dragon.esm.js']]){
+  const standalone=await read(path);
+  const bundled=Buffer.from(embedded[key],'base64').toString('utf8')
+    .replace('__DRAGON_ART__',()=>embedded.art);
+  assert.ok(standalone.includes(stamp)&&standalone===bundled,'Rebuild the embedded '+path);
+  assert.ok(!/\bfetch\s*\(|XMLHttpRequest|\bimport\s*\(|^import |https?:\/\//m.test(standalone),
+    path+' must work offline');
+}
+assert.equal(typeof (await import('./dist/dragon.esm.js')).mountDragon,'function');
+console.log('Cloud dragon OK · standalone flight and module match the gallery downloads');
 assert.doesNotMatch(esm,/^import |\bimport\s*\(|data:image|document\.querySelector/m);
 assert.deepEqual(Object.keys(library).sort(),['Atmosphere','Creatures','Field','Habitats','LivingInk','MeshRig','Paper','Rig']);
 const originals=['sumi','ochre','swallow','crane','heron'];
@@ -489,7 +503,7 @@ for(const mode of ['ambient','turn','dart','perch']){
 console.log('Insect wing hinges, moth streamer clearance and swallowtail eyespots OK');
 // Keep coverage of every shipped subject but allow additions by discovery.
 for(const [kind,ids] of Object.entries({
-  fauna:'sumi ochre swallow heron crane sparrow dragonfly moth tadpole shrimp turtle jellyfish cat fox frog bee butterfly kingfisher manta cuttlefish betta hare fawn hedgehog',
+  fauna:'sumi ochre swallow heron crane sparrow dragonfly moth tadpole shrimp turtle jellyfish cat fox frog bee butterfly kingfisher manta cuttlefish betta hare fawn hedgehog dragon',
   flora:'bamboo reeds plum-blossom willow water-lily iris maple poppy wisteria pine fern kelp'
 })){
   for(const id of ids.split(' '))assert.equal(L.getSubject(id)?.kind,kind,id+' catalog');

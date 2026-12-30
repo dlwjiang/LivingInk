@@ -55,6 +55,61 @@ async function exportsAndMotion(){
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:clipboard});
   downloadInk=(name,blob)=>download={name,blob};
 
+  document.body.dataset.check='library guide';
+  $('#libraryLink').click();
+  check($('#library').open,'library panel');
+  $('#copyCommand').click();
+  await Promise.resolve();
+  check(copied==='npm install github:dlwjiang/LivingInk','install command');
+  for(const choice of ['dragon','flight']){
+    const flight=choice==='flight', name=flight?'dragon.esm.js':'living-ink.esm.js';
+    const picker=$('#exampleSubject');
+    picker.value=choice;
+    picker.dispatchEvent(new Event('change'));
+    $('#installMethods [data-install=npm]').click();
+    $('#copyExample').click();
+    await Promise.resolve();
+    check(copied.includes(flight?"from 'living-ink/dragon'":"from 'living-ink'"),choice+' npm import');
+    $('#installMethods [data-install=file]').click();
+    $('#copyExample').click();
+    $('#downloadModule').click();
+    await Promise.resolve();
+    check(download.name===name&&copied.includes('./'+name),choice+' saved file import');
+    const moduleUrl=URL.createObjectURL(download.blob);
+    const example=copied.replace('./'+name,moduleUrl)+'\nexport {canvas, player};';
+    const scriptUrl=URL.createObjectURL(new Blob([example],{type:'text/javascript'}));
+    document.body.dataset.check='load '+choice;
+    const run=await import(scriptUrl);
+    document.body.dataset.check='draw '+choice;
+    run.player.pause();
+    run.player.seek(.81);
+    const before=pixels(run.canvas,flight);
+    run.player.seek(1.56);
+    check(changed(before,pixels(run.canvas,flight)),choice+' example animation');
+    if(flight){
+      check(copied.includes("exit: 'archive'"),'default Archive toss');
+      run.player.seek(run.player.duration);
+      const c=run.canvas.getContext('2d');
+      check(!c.getImageData(0,0,run.canvas.width,run.canvas.height).data.some(x=>x),'flight clears the sheet');
+      check(dragonFile('study').includes('<title>Living Ink · Cloud dragon</title>'),'embedded flight');
+      const {mountDragon}=await import(moduleUrl);
+      for(const target of [{x:41,y:510},{x:39,y:42}]){
+        const player=await mountDragon(run.canvas,{pearls:7,target,autoplay:false});
+        player.seek(3.329);
+        const marked=c.getImageData(target.x-4,target.y-4,8,8).data;
+        check(marked.some((a,i)=>i%4===3&&a>200),'pearl reached the selected Archive target');
+        player.seek(player.duration);
+        check(!c.getImageData(0,0,run.canvas.width,run.canvas.height).data.some(x=>x),'toss cleared');
+        player.dispose();
+      }
+    }
+    run.player.dispose();
+    run.canvas.remove();
+    URL.revokeObjectURL(scriptUrl);
+    URL.revokeObjectURL(moduleUrl);
+  }
+  $('#closeLibrary').click();
+
   document.body.dataset.check='gallery';
   check(inGallery()&&gallery.ink==='sumi'&&settings.monochrome===1,'initial sumi');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -156,6 +211,6 @@ async function exportsAndMotion(){
   await copyHTML('heron');
   const code=$('#useCode');
   check($('#reuse').open&&$('#sourceBox').open&&code.selectionStart===0&&code.selectionEnd===code.value.length,'manual clipboard fallback');
-  return 'Passed '+cards.length+' pasted animations, visible-card playback, pause, reduced motion, color, PNG, library and clipboard fallback. Mean HTML size '+Math.round(bytes/cards.length/1024)+' KiB.';
+  return 'Passed '+cards.length+' pasted animations, visible-card playback, pause, reduced motion, color, PNG, both library examples and clipboard fallback. Mean HTML size '+Math.round(bytes/cards.length/1024)+' KiB.';
 }
 runGalleryCheck(exportsAndMotion,['--virtual-time-budget=15000']);

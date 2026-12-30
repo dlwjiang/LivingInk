@@ -182,7 +182,7 @@ function galleryFilter(){
 
 function initGallery(){
   const plates=$('#plates'),find=$('#find');
-  const first=['sumi','swallow','plum-blossom','fox','moth','manta','heron','water-lily'];
+  const first=['sumi','swallow','dragon','plum-blossom','fox','moth','manta','heron','water-lily'];
   const ordered=[...first.map(subjectOf).filter(Boolean),...catalog.filter(s=>!first.includes(s.id))];
   for(const [i,s] of ordered.entries()){
     const {id,name,kind,group,archetype,summary}=s;
@@ -211,6 +211,14 @@ function initGallery(){
     icon(card.querySelector('.formats i'),'chevron');
     card.querySelector('.copyHtml').onclick=()=>copyHTML(id);
     card.querySelector('.formats').onclick=()=>showReuse(id);
+    if(id==='dragon'){
+      const button=document.createElement('button');
+      button.className='openFlight';
+      button.textContent='Pearl flight ↗';
+      button.setAttribute('aria-label','Open Cloud Dragon pearl flight in a new tab');
+      button.onclick=openDragonFlight;
+      card.querySelector('.plateActions').append(button);
+    }
     card.onclick=e=>{
       const button=e.target.closest('[data-mode]');
       if(button)openStudy(id,button.dataset.mode==='live'&&gallery.wires?'rig':button.dataset.mode);
@@ -250,6 +258,7 @@ function initGallery(){
   $('#galleryStats').textContent=catalog.length+' studies · '+LivingInk.listArchetypes().length+' rigs';
   $('#browse').onclick=()=>showGallery();
   $('#galleryTop').onclick=()=>scrollTo(0,0);
+  initLibraryGuide();
   $('#studioLink').onclick=()=>openStudy(state.id);
   $('#habitatLink').onclick=()=>openStudy(state.id,'live','habitat');
   if(webGallery){

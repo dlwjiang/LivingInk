@@ -46,7 +46,7 @@ const checks=()=>{
     maxDelta=Math.max(maxDelta,incremental.peak);
   }
   const cards=all('#plates article');
-  verify(inGallery()&&cards.length===36,'initial state');
+  verify(inGallery()&&cards.length===LivingInk.listSubjects().length&&cards.some(card=>card.dataset.id==='dragon'),'initial state');
   $('#galleryKinds [data-kind=flora]').click();
   verify(cards.filter(c=>!c.hidden).length===12,'plant filter');
   $('#find').value='no matches';

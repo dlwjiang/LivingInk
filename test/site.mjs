@@ -71,7 +71,7 @@ const window = {};
 vm.runInNewContext(bootstrap[1], { window });
 window.va('event', { name: 'test' });
 assert.deepEqual(Array.from(window.vaq[0]), ['event', { name: 'test' }]);
-for (const file of ['demo.html', 'living-ink.esm.js']) {
+for (const file of ['demo.html', 'dragon.html', 'living-ink.esm.js', 'dragon.esm.js']) {
   assert.doesNotMatch(await read('site/' + file), /\/_vercel\/insights\/|window\.va\b/, file);
 }
 await exists('site' + cssMatch[1]);
@@ -106,6 +106,9 @@ assert.ok(precacheMatch, 'Missing PRECACHE list in sw.js');
 const precache = JSON.parse(precacheMatch[1]);
 assert.ok(precache.includes(cssMatch[1]) && precache.includes(jsMatch[1]), 'sw.js should precache current hashed CSS/JS');
 assert.ok(!precache.includes(analyticsSrc));
+assert.ok(precache.includes('/dragon.html'));
+assert.match(html,/href="https:\/\/github\.com\/dlwjiang\/LivingInk"/);
+assert.ok(html.includes('npm install github:dlwjiang/LivingInk'));
 const handlers = {};
 const origin = 'https://studio.example';
 vm.runInNewContext(sw, { URL, self: {
@@ -127,7 +130,8 @@ assert.match(robots, /Sitemap: https?:\/\/.+\/sitemap\.xml/);
 
 const sitemap = await read('site/sitemap.xml');
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)];
-assert.equal(locs.length, 1 + subjects.length + habitats.length);
+assert.equal(locs.length, 2 + subjects.length + habitats.length);
+assert.ok(locs.some(([,url])=>url.endsWith('/dragon')));
 
 const llms = await read('site/llms.txt');
 const llmsFull = await read('site/llms-full.txt');

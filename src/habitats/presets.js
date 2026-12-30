@@ -103,6 +103,8 @@ export const PRESETS=[
     summary:'Moon jellyfish, Qi Baishi shrimp, luna moth and alert fox beneath weeping willow curtains',
     preferredDark:true
   },
+  {id:'cloud-pass',name:'Cloud Pass',preferredDark:false,
+    summary:'A cloud dragon curls between two mountain pines and follows a pair of swallows'},
   {id:'maple-grove',name:'Maple Grove',preferredDark:false,
     summary:'A sika fawn and hedgehog watch each other between black pine and autumn maple'},
   {id:'poppy-meadow',name:'Poppy Meadow',preferredDark:false,
@@ -410,6 +412,21 @@ function composition(places,rocks,direct){
   };
 }
 
+const buildCloudPass=composition([
+  ['pine',.045,.61,.78],['pine',.958,.73,.55,true],['swallow',.83,.17,.145],
+  ['swallow',.75,.29,.13],['dragon',.5,.48,1.01],['fern',.15,.91,.32]
+],[[.11,.978,113],[.212,.995,39],[.96,.96,98]],(h,[,,lead,companion,dragon],place)=>({
+  update(t,dt,look){
+    const a=t*.57;
+    place(lead,.75+.133*Math.cos(a),.20+.11*Math.sin(a*1.75),.168,.29*Math.cos(a),Math.sin(a)>0);
+    place(companion,.81+.118*Math.cos(a-.42),.365+.1*Math.sin(a*1.75-.54),.126,
+      .32*Math.cos(a-.42),Math.sin(a-.42)>0);
+    place(dragon,.47+.085*Math.sin(a),.49+.052*Math.cos(t*.81),1.025,.099*Math.sin(t*.62));
+    dragon.steer=.48*Math.cos(a);
+    dragon.gaze=look(dragon,lead);
+  }
+}));
+
 const buildMapleGrove=composition([
   ['pine',.21,.506,.91],['maple',.846,.238,.551],['fawn',.608,.597,.72,true,2],
   ['hedgehog',.355,.735,.36,true,4],['fern',.15,.748,.439],['fern',.853,.795,.355,true]
@@ -488,6 +505,7 @@ const buildIrisBank=composition([
 });
 
 const BUILDERS={
+  'cloud-pass':buildCloudPass,
   'maple-grove':buildMapleGrove,
   'poppy-meadow':buildPoppyMeadow,
   'iris-bank':buildIrisBank,

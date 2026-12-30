@@ -23,6 +23,7 @@
     <button aria-pressed="true" id="galleryTop"><i data-icon="grid"></i>Gallery</button>
     <button id="studioLink"><i data-icon="brush"></i>Studio</button>
     <button id="habitatLink"><i data-icon="habitat"></i>Habitats</button>
+    <button id="libraryLink" aria-haspopup="dialog"><i data-icon="code"></i>Library</button>
   </nav>
   <nav id="views" aria-label="View mode">
     <button data-view="compare" aria-pressed="false"><i data-icon="compare"></i>Compare</button>
@@ -32,6 +33,7 @@
     <button data-view="legacy" aria-label="Original Yubai critters"><i data-icon="ink"></i>Yubai</button>
   </nav>
   <div class="tools">
+    <a id="sourceLink" href="https://github.com/dlwjiang/LivingInk" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     <button id="auditLink" aria-label="Fidelity review" hidden><span>Fidelity</span> Review ↗</button>
     <button id="dropPearl" title="Drop a pearl to test leap / swoop (P)"><i data-icon="pearl"></i><span>Drop pearl</span></button>
     <button id="theme" title="Switch to Aizome Nocturne" aria-pressed="false"><i data-icon="sun"></i><span>Dawn Paper</span><i data-icon="swap"></i></button>
@@ -208,6 +210,37 @@
   <div class="dialoghead"><h2 id="originalTitle"></h2><button id="close" aria-label="Close viewer"><i data-icon="close"></i></button></div>
   <img alt="" id="painting">
   <div class="dialogfoot"><button id="prev" aria-label="Previous painting"><i data-icon="back"></i></button><span id="count"></span><button id="next" aria-label="Next painting"><i data-icon="next"></i></button></div>
+</dialog>
+<dialog id="library" aria-labelledby="libraryTitle">
+  <div class="dialoghead">
+    <h2 id="libraryTitle">Use as a library</h2>
+    <button id="closeLibrary" aria-label="Close library guide"><i data-icon="close"></i></button>
+  </div>
+  <p>Choose a drawing and add it to a page. Each player runs on a transparent canvas with no runtime dependencies.</p>
+  <div id="libraryChoices">
+    <label for="exampleSubject">Example</label>
+    <select id="exampleSubject"></select>
+    <div id="installMethods" role="group" aria-label="Install method">
+      <button data-install="npm" aria-pressed="true">npm</button>
+      <button data-install="file" aria-pressed="false">Module file</button>
+    </div>
+  </div>
+  <div id="installPackage">
+    <h3>Install from GitHub</h3>
+    <div class="command"><code id="installCommand">npm install github:dlwjiang/LivingInk</code>
+      <button id="copyCommand" aria-label="Copy install command"><i data-icon="copy"></i></button></div>
+  </div>
+  <div id="installFile" hidden>
+    <button id="downloadModule"><i data-icon="download"></i><span>Save module</span></button>
+    <p>Save the module beside your script. Use a page served by your project. For a single offline file, use Copy HTML on a gallery card.</p>
+  </div>
+  <h3>Mount the drawing</h3>
+  <textarea id="libraryCode" aria-label="JavaScript example" readonly wrap="soft" spellcheck="false"></textarea>
+  <div class="libraryActions">
+    <a id="readDocs" target="_blank" rel="noopener noreferrer">Read the guide ↗</a>
+    <button id="copyExample"><i data-icon="copy"></i>Copy JS</button>
+  </div>
+  <div id="libraryStatus" role="status"></div>
 </dialog>
 <dialog id="reuse" aria-labelledby="useTitle" aria-describedby="useHint">
   <div class="dialoghead">

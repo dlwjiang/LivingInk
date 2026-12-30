@@ -4,7 +4,14 @@
   "private": true,
   "engines": { "node": ">=20" },
   "type": "module",
-  "exports": "./dist/living-ink.esm.js",
+  "description": "Brush-painted animals, plants and animated habitats for browser canvases.",
+  "repository": { "type": "git", "url": "git+https://github.com/dlwjiang/LivingInk.git" },
+  "homepage": "https://github.com/dlwjiang/LivingInk#readme",
+  "files": ["dist/living-ink.esm.js", "dist/dragon.esm.js"],
+  "exports": {
+    ".": "./dist/living-ink.esm.js",
+    "./dragon": "./dist/dragon.esm.js"
+  },
   "scripts": {
     "dev": "node dev.mjs",
     "build": "node build.mjs && node build-site.mjs",

@@ -617,3 +617,59 @@ nav{justify-self:center}
 @media(display-mode:standalone){
   html,body{overscroll-behavior-y:none}
 }
+
+/* The navigation links are optional outings. Studio drawing and copying work offline. */
+#sourceLink,#readDocs{color:var(--soft);text-decoration:none;white-space:nowrap}
+#sourceLink:hover,#readDocs:hover{color:var(--red);text-decoration:underline;text-underline-offset:4px}
+body:not(.in-gallery) #sourceLink{display:none}
+#library{width:min(584px,94vw);padding:26px 28px 10px;border-radius:10px;max-height:92svh;overscroll-behavior:contain}
+#libraryTitle{font:34px/1.1 var(--serif);letter-spacing:-.03em}
+#library h3{margin:20px 0 9px;font-size:14px;font-weight:550}
+#library p,#libraryStatus{font-size:13px;line-height:1.5;color:var(--soft);margin:12px 0}
+#libraryChoices,.command,.libraryActions,#installMethods{display:flex;align-items:center;gap:10px}
+#libraryChoices{font-size:13px;border-block:1px solid var(--line);padding:15px 0}
+#exampleSubject{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:6px;background:var(--tab);height:36px;padding:0 8px;max-width:100%;flex:1;min-width:0}
+#installMethods{gap:2px;border:1px solid var(--line);border-radius:6px;padding:3px;margin-left:auto}
+#installMethods button{color:var(--soft);padding:0 10px;height:28px;border-radius:4px}
+#installMethods button[aria-pressed=true],#copyExample{background:var(--ink);color:var(--paper)}
+#copyExample:hover{background:var(--red)}
+.command,#libraryCode{width:100%;color:var(--ink);background:var(--tab);border:1px solid var(--line);border-radius:6px;padding:12px 14px;font:12px/1.55 var(--mono)}
+#installCommand{font:inherit;overflow-wrap:anywhere}
+#copyCommand{margin-left:auto}
+#installFile{margin-top:16px}
+#downloadModule{color:var(--red)}
+#libraryCode{display:block;height:252px;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
+.libraryActions{justify-content:space-between;margin-top:15px}
+#copyExample{border-radius:6px;height:38px;padding:0 16px}
+#libraryStatus{height:18px;font-size:12px;margin:7px 0}
+#library svg{height:16px;width:16px}
+#plates [data-id=dragon] .plateActions{gap:9px;flex-wrap:wrap}
+#plates [data-id=dragon] .plateActions button+button{padding-left:9px}
+#plates [data-id=dragon] .plateActions i{display:none}
+#plates .openFlight{color:var(--red)}
+#sourceLink:focus-visible,#library :focus-visible{outline:2px solid var(--red);outline-offset:3px}
+@media(max-width:1160px){
+  #galleryNav button{padding-inline:10px}
+}
+@media(min-width:761px) and (max-width:972px){
+  #galleryNav{justify-content:center}
+  #galleryNav button{padding-inline:7px}
+  #galleryNav i{display:none}
+  .in-gallery .tools{gap:9px}
+}
+@media(max-width:760px){
+  #galleryNav button{padding-inline:0}
+  .in-gallery #galleryNav{gap:clamp(10px,3.4vw,24px)}
+  #galleryNav button[aria-pressed=true]::after{left:0;right:0}
+}
+@media(max-width:520px){
+  #library{padding:20px 16px 8px}
+  #libraryTitle{font-size:29px}
+  #libraryChoices{flex-wrap:wrap}
+  #installMethods{width:100%}
+  #installMethods button{flex:1}
+  #galleryNav i{display:none}
+  #libraryCode{font-size:11px;height:182px}
+  #plates [data-id=dragon] .plateActions{row-gap:8px}
+  #plates [data-id=dragon] .plateActions .openFlight{width:100%;padding-left:0;border-left:0}
+}

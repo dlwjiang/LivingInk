@@ -6,6 +6,27 @@ Import, bind, pose, mesh and simulation run without a DOM. Painting needs
 Canvas2D and Path2D. All times are seconds, points are `[x,y]` in a 506 × 506
 square with y down, and angles are radians unless marked otherwise.
 
+## Cloud dragon
+
+The gallery subject in `src/catalog/fauna/dragon.js` uses the coiling spine rig in
+`src/rigs/coiling-spine.js`. Its layers follow the same paint, pose, export and
+habitat paths as the other subjects. The `cloud-pass` preset places it in a scene.
+
+The larger pearl flight has its own entry point, `living-ink/dragon`.
+`src/dragon/player.js` mounts it on a transparent canvas. The interactive study
+in `src/dragon/studio.js` adds its own paper, controls and comparison views.
+`encounter.js` drives the head and spine. `intake.js` bends each throw into the
+moving mouth on a staggered schedule shared with `timing.js`. The Archive
+flight samples the muzzle at `TOSS_AT` and carries the last visible pearl
+along a separate arc to the target at `LAND_AT`. Change the four
+pairs of painted parts in `src/dragon/art/` to update both players.
+
+`build-dragon.mjs` supplies the virtual `./art.js` module at build time.
+The offline gallery embeds one shared art table and reconstructs the standalone
+study or the module when requested. The hosted gallery loads the separate
+files on demand. The main drawing library contains neither the flight nor its
+images.
+
 ## Where to work
 
 - `src/core/` owns math, paper and recorded brush operations, Field, registration,

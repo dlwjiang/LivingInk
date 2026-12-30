@@ -1,3 +1,4 @@
+import { buildDragon } from './build-dragon.mjs';
 import { portable } from './portable.mjs';
 import { fingerprint } from './sources.mjs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -39,9 +40,12 @@ for(const [id,file] of Object.entries(images)){
   const png=await readFile(at('references/nb-'+file+'.png'));
   assets[id]='data:image/png;base64,'+png.toString('base64');
 }
+await mkdir(at('dist'),{recursive:true});
+const dragon=await buildDragon(banner);
 const js=`(function(){
 "use strict";
 const ASSETS=${JSON.stringify(assets)};
+const DRAGON_FILES=${JSON.stringify(dragon)};
 const PLAYER_CHUNKS=${JSON.stringify(await portable(players))};
 function createLibrary(){
 ${classic}
@@ -62,9 +66,10 @@ const doc=(await read('src/studio.html'))
   .replace('<!--WEB_NOSCRIPT-->\n','')
   .replace('/*STYLE*/',()=>css)
   .replace('/*SCRIPT*/',()=>js);
-if(/\b(?:src|href)\s*=\s*["'](?!data:)|\burl\s*\(|\bfetch\s*\(|type=["']module|<\/script>.*<script/is.test(doc))throw Error('Unexpected external asset or script');
+// A deliberate repository link is the only external navigation in the file.
+const resources=doc.replace('href="https://github.com/dlwjiang/LivingInk"','');
+if(/\b(?:src|href)\s*=\s*["'](?!data:)|\burl\s*\(|\bfetch\s*\(|type=["']module|<\/script>.*<script/is.test(resources))throw Error('Unexpected external asset or script');
 if(Buffer.byteLength(doc)>=5*1024*1024)throw Error('Demo exceeds size limit');
-await mkdir(at('dist'),{recursive:true});
 await writeFile(at('dist/living-ink.esm.js'),esm);
 await writeFile(at('demo.html'),doc);
 console.log('Built demo.html · '+(Buffer.byteLength(doc)/1048576).toFixed(2)+' MiB · 6 embedded paintings');

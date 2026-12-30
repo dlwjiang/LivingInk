@@ -6,11 +6,71 @@
 </h1>
 
 <p align="center">
-  <strong>24 animals · 12 plants · 12 motion rigs · 8 habitats</strong><br>
-  <a href="demo.html">Offline gallery</a> · <a href="#use-a-drawing">Copy a drawing</a> · <a href="#javascript">JavaScript</a> · <a href="ARCHITECTURE.md">How it works</a>
+  <strong>25 animals · 12 plants · 13 motion rigs · 9 habitats</strong><br>
+  <a href="https://github.com/dlwjiang/LivingInk">GitHub</a> · <a href="#install">Install</a> · <a href="demo.html">Offline gallery</a> · <a href="#cloud-dragon">Cloud dragon</a> · <a href="#use-a-drawing">Copy a drawing</a> · <a href="ARCHITECTURE.md">How it works</a>
 </p>
 
 A koi turns its tail. A fox blinks. A plum branch bends under a sparrow. Each study in **Living Ink** is painted in code, stroke by stroke, then animated with a rig you can inspect.
+
+## Install
+
+For a browser project with a bundler, install the prebuilt modules from [GitHub](https://github.com/dlwjiang/LivingInk). They have no runtime dependencies.
+
+```sh
+npm install github:dlwjiang/LivingInk
+```
+
+Append `#<commit>` to the GitHub specifier to pin a revision. For work in two sibling checkouts, use `npm install ../LivingInk` from your app instead. The package is marked private to prevent accidental publication to the npm registry.
+
+```js
+import { LivingInk } from 'living-ink';
+
+const canvas = document.createElement('canvas');
+canvas.width = canvas.height = 512;
+canvas.style.cssText = 'width: 256px; max-width: 100%; height: auto';
+canvas.setAttribute('role', 'img');
+canvas.setAttribute('aria-label', 'Cloud dragon');
+document.body.append(canvas);
+
+const player = LivingInk.mount(canvas, 'dragon', { ink: 'color' });
+// player.dispose();  // call before removing the canvas
+```
+
+**Using a plain browser module?** Open the gallery and choose **Library → Module file**. Pick a subject, save [living-ink.esm.js](dist/living-ink.esm.js) next to your script and choose **Copy JS**. In the example above, change the import path to `'./living-ink.esm.js'`. Use a page served by your project. For a file you can open directly from disk, use [Copy HTML](#use-a-drawing).
+
+## Cloud dragon
+
+Mount `'dragon'` for a looping brush painting, or open the **Cloud Pass** habitat (`cloud-pass`) to see it wind between pines and swallows. The separate **Pearl flight** animates a single dragon drawing an entire group of pearls into its mouth. The detailed head, ink washes and gold are bundled with that player, so ordinary drawings load none of its artwork.
+
+**Try the flight offline.** Download [dragon.html](dragon.html) as a raw file and open it. Append `#batch` to its file URL for seven pearls, `#compare` for the finishes or `#head` to inspect the flowing horns and whiskers. Press **T** to adjust the pearl count. The gallery also opens this study from the dragon card.
+
+In **Archive**, one dragon inhales the group and keeps the last pearl in its mouth through the turn. It opens its jaws and tosses the pearl toward the lower left on wide screens or the upper left on compact screens. Use **Catch** (`C`) and **Toss** (`X`) to pause at either moment. The small Archive box is a preview of the destination. The transparent player leaves that space for your own interface.
+
+```js
+import { mountDragon } from 'living-ink/dragon';
+
+const canvas = document.createElement('canvas');
+canvas.width = 960;
+canvas.height = 560;
+canvas.style.cssText = 'width: 100%; height: auto';
+canvas.setAttribute('role', 'img');
+canvas.setAttribute('aria-label', 'Dragon catching pearls');
+document.body.append(canvas);
+
+const player = await mountDragon(canvas, {
+  pearls: 7, finish: 'reveal', exit: 'archive'
+});
+```
+
+For a direct module download choose **Library → Cloud Dragon · Pearl flight → Module file** and import from `'./dragon.esm.js'` ([download](dist/dragon.esm.js)). Each flight lasts 3.45 seconds at normal speed. It plays once by default and starts on a still pose for reduced motion. Use `player.pause()`, `player.seek(1.1)` in seconds, `player.play()` to resume or replay and `player.dispose()` on removal.
+
+| Option | Values |
+| --- | --- |
+| `pearls` | Positive integer, default `1`. The study slider shows 1–24. |
+| `finish` | `'reveal'` changes ink to gold on contact. Use `'ink'` or `'gold'` for one palette. |
+| `exit` | `'archive'` (default), `'sky'` or `'dive'` |
+| `target` | Optional `{ x, y }` in canvas drawing buffer pixels, measured from the top left. The Archive toss lands here at 3.33 seconds. |
+| Playback | `autoplay`, `loop`, `speed` and an optional `onFinish` callback after each flight |
 
 ## Use a drawing
 
@@ -28,9 +88,9 @@ Exports use the chosen inks and omit the paper and rig guides. Try two HTML snip
 
 ## The collection
 
-Search the gallery by name, group or rig. The labels below are the IDs you can pass to `LivingInk.mount`.
+Search the gallery by name, group or rig. The original 36 subjects are shown below. Pass their labels or `'dragon'` to `LivingInk.mount` and use `LivingInk.listSubjects()` for the current collection.
 
-![All 36 ink paintings arranged in six rows, each labelled with its JavaScript ID](previews/sumi.png)
+![The original 36 ink paintings arranged in six rows, each labelled with its JavaScript ID](previews/sumi.png)
 
 [Watercolor collection](previews/menagerie.png) · [Nocturne collection](previews/nocturne.png) · [Eight habitats](previews/habitats.png)
 
@@ -123,7 +183,7 @@ npm run test:gallery
 node test/review.mjs
 ```
 
-The build writes `demo.html`, `dist/living-ink.esm.js` and the hosted site in `site/`. The core checks cover offline packaging, source fingerprints, brush replay, mesh safety, pose reconstruction, anchors and habitat simulation.
+The build writes `demo.html`, `dragon.html`, `dist/living-ink.esm.js`, `dist/dragon.esm.js` and the hosted site in `site/`. Use `npm run build:offline` for just the four portable files. The core checks cover offline packaging, source fingerprints, brush replay, mesh safety, pose reconstruction, anchors and habitat simulation.
 
 Only the hosted studio loads [Vercel Web Analytics](https://vercel.com/docs/analytics/quickstart). In the Vercel project, open **Analytics** and select **Enable** before deploying. Visit the deployed studio to check that page views appear in the dashboard.
 

@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const icons={
+  code:'<path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>',
   chevron:'<path d="m6 9 6 6 6-6"/>',
   download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   search:'<circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/>',
@@ -30,7 +31,7 @@ const names={sumi:'Sumi Koi',ochre:'Ochre Koi',swallow:'Barn Swallow',crane:'Red
 const images={},inks=[{},{}],keys=Object.keys(names);
 const CATALOG_ORDER=[
   'sumi','ochre','swallow','crane','heron',
-  'kingfisher','sparrow','butterfly','bee','dragonfly','moth',
+  'dragon','kingfisher','sparrow','butterfly','bee','dragonfly','moth',
   'betta','manta','cuttlefish','tadpole','turtle','shrimp','jellyfish',
   'frog','cat','fox','hare','fawn','hedgehog',
   'pine','bamboo','maple','plum-blossom','willow','wisteria',
@@ -576,7 +577,7 @@ function syncActionButton(){
   const btn=$('#dropPearl');
   if(!btn)return;
   const subj=subjectOf(state.id);
-  const label=state.view==='habitat'||subj.kind==='flora'?'Gust & ripple':hasPearl(state.id)?'Drop pearl':'Impulse';
+  const label=state.view==='habitat'||subj.kind==='flora'?'Gust & ripple':state.id==='dragon'?'Pearl flight ↗':hasPearl(state.id)?'Drop pearl':'Impulse';
   btn.querySelector('span').textContent=label;
   btn.title=label+' (P)';
   btn.setAttribute('aria-label',label);
@@ -638,6 +639,7 @@ function dropPearl(tx,ty,fromLeft){
     invalidate();
     return;
   }
+  if(state.id==='dragon'&&tx==null){openDragonFlight();return}
   if(!hasPearl(state.id)){
     triggerStudioField(typeof tx==='number'?tx:0,typeof ty==='number'?ty:0);
     return;
@@ -944,7 +946,7 @@ function controls(){
     sheet();select(state.id);
   };
   document.addEventListener('keydown',e=>{
-    if($('#reuse').open)return;
+    if($('#reuse').open||$('#library').open)return;
     if(inGallery()){
       if(e.code==='Space'&&!e.repeat&&!e.target.closest('input,button')){
         e.preventDefault();galleryPlaying(!gallery.playing);
@@ -1601,11 +1603,11 @@ function frame(time){
   const dt=Math.min(.05,Math.max(0,(time-prevTime)*.001));prevTime=time;
   if(inGallery()){
     galleryFrame(time,dt);
-    if(gallery.playing&&gallery.actors.size&&!$('#reuse').open)requestFrame();
+    if(gallery.playing&&gallery.actors.size&&!$('#reuse').open&&!$('#library').open)requestFrame();
     return;
   }
   if(gallery.layout)measurePortraits();
-  const open=$('#archive').open||$('#reuse').open;
+  const open=$('#archive').open||$('#reuse').open||$('#library').open;
   if(state.playing&&!open){advance(dt*settings.speed);dirty=true}
   if(stroke.enabled&&stroke.playing&&!open){
     if(stroke.time<stroke.totalTime){
@@ -1654,7 +1656,8 @@ async function start(){
     resize();
     draw();
   });
-  for(const dialog of [$('#archive'),$('#reuse')])dialog.addEventListener('close',()=>{
+  if(params.has('library'))$('#libraryLink').click();
+  for(const dialog of [$('#archive'),$('#reuse'),$('#library')])dialog.addEventListener('close',()=>{
     prevTime=performance.now();
     requestFrame();
   });
