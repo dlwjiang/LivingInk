@@ -204,21 +204,35 @@ const MeshRig=(()=>{
   }
   function place(driver,layer,p,view,style){
     if(!layer.renderFrame)return move(layer,p,view);
-    const side=Math.hypot(view.c,view.s)*span;
-    const size=side>768?1024:side>384?768:512;
-    const sheet=layer.source??=Paper.canvas(size);
-    if(sheet.width!==size)sheet.width=sheet.height=size;
+    const b=p.frameBounds;
+    const left=b?b.left:-margin,top=b?b.top:-margin;
+    const bw=b?b.width:span,bh=b?b.height:span;
+    const pxScale=Math.hypot(view.c,view.s);
+    let tw,th;
+    if(b){
+      const maxDim=Math.max(bw,bh)*pxScale;
+      const cap=driver instanceof Software?768:1408;
+      const target=Math.min(cap,Math.max(384,Math.ceil(maxDim/64)*64));
+      const scale=target/Math.max(bw,bh);
+      tw=Math.max(64,Math.round(bw*scale));
+      th=Math.max(64,Math.round(bh*scale));
+    }else{
+      const side=pxScale*span;
+      tw=th=side>768?1024:side>384?768:512;
+    }
+    const sheet=layer.source??=Paper.canvas(tw,th);
+    if(sheet.width!==tw||sheet.height!==th){sheet.width=tw;sheet.height=th;}
     const c=sheet.getContext('2d',{willReadFrequently:driver instanceof Software});
-    const scale=size/span;
-    c.setTransform(scale,0,0,scale,margin*scale,margin*scale);
-    c.clearRect(-margin,-margin,span,span);
+    const sx=tw/bw,sy=th/bh;
+    c.setTransform(sx,0,0,sy,-left*sx,-top*sy);
+    c.clearRect(left,top,bw,bh);
     layer.renderFrame(c,p,{monochrome:style?.monochrome,...layer.brush});
-    layer.fullW=506*scale;
-    layer.texW=layer.texH=size;
+    layer.fullW=506*Math.min(sx,sy);
+    layer.texW=tw;layer.texH=th;
     driver.updateTexture(layer,sheet);
     const {xy,uv}=layer.mesh;
     for(let i=0;i<8;i+=2){
-      const [x,y]=project(view,span*uv[i]-margin,span*uv[i+1]-margin);
+      const [x,y]=project(view,left+bw*uv[i],top+bh*uv[i+1]);
       xy[i]=x;xy[i+1]=y;
     }
   }
@@ -568,7 +582,7 @@ const MeshRig=(()=>{
     updateTexture(layer,source){
       layer.source=source;
       const g=this.gl;
-      if(layer.gpu)g.bindTexture(g.TEXTURE_2D,layer.gpu.texture);
+      if(layer.gpu){g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,layer.gpu.texture);}
       if(layer.crop&&source.getContext){
         const c=layer.crop,ctx=source.getContext('2d',{willReadFrequently:true});
         if(ctx){

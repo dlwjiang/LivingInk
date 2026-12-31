@@ -1,6 +1,6 @@
 import { LivingInk } from '../core/registry.js';
 import { clamp, mix, smooth } from '../core/math.js';
-import { poseSpine } from '../dragon/flight.js';
+import { Flight, poseSpine, route } from '../dragon/flight.js';
 import { legPose } from '../dragon/dragon.js';
 import { heading, muzzle } from '../dragon/grip.js';
 import { headFlow } from '../dragon/head-flow.js';
@@ -16,9 +16,9 @@ function portrait(time,amp,tilt,gaze,wind) {
   const tangent=(s,t)=>-.14-.63*sin(.52*s)*Math.exp(-s/21)
     -2.78*(smooth(12,22,s)-smooth(29,39,s))+.61*smooth(37,45,s)
     +amp*(.095*sin(1.27*t-.35*s)+.05*sin(1.67*t-.18*s)) + tilt*smooth(7,0,s);
-  const look=t=>.085*sin(1.38*t+.65)+gaze[1]*.12;
-  const head={x:6.38+amp*(.48*cos(time*1.19)+.31*gaze[0]),
-    y:-5.96+amp*(.47*sin(time*1.46)+.36*gaze[1])};
+  const look=t=>.085*sin(1.38*t+.65)+gaze[1]*.20;
+  const head={x:6.38+amp*(.48*cos(time*1.19)+.40*gaze[0]),
+    y:-5.96+amp*(.47*sin(time*1.46)+.44*gaze[1])};
   const points=[head];
   const trace={at(s){
     const end=Math.round(s/step);
@@ -93,14 +93,72 @@ LivingInk.registerArchetype('coilingSpine',s=>{
     return [x+mix(b[i][0]-a[i][0],b[i+1][0]-a[i+1][0],f),
       y+mix(b[i][1]-a[i][1],b[i+1][1]-a[i+1][1],f)];
   }
+  function createFlight(view,seedPose){
+    const flight=new Flight(view,'curl');
+    const sf=seedPose?.dragon?.flight;
+    if(sf){
+      flight.head={x:sf.head.x,y:sf.head.y};
+      flight.yaw=sf.yaw;
+      flight.gaze=sf.gaze;
+      flight.bank=sf.bank;
+      flight.curve=clamp(sf.bank,-.32,.32);
+      flight.time=sf.time;
+      flight.distance=sf.distance;
+      flight.wave=sf.wave;
+      flight.flow=sf.flow;
+      flight.speed=6.2;
+      flight.trace.first=0;
+      flight.trace.slack=0;
+      for(let i=0;i<flight.trace.nodes.length;i++){
+        const pt=sf.trace.at(i*.16);
+        flight.trace.nodes[i].x=pt.x;
+        flight.trace.nodes[i].y=pt.y;
+      }
+      flight.history=[];
+      for(let k=24;k>=0;k--){
+        const dtBack=k*.06;
+        const past=sf.past(dtBack);
+        flight.history.push({time:sf.time-dtBack,angle:past.angle,distance:past.distance});
+      }
+      flight.redirect('curl');
+      const a=flight.yaw;
+      flight.pearl={
+        x:clamp(flight.head.x+5.5*cos(a),-view.rx-2.4,view.rx+2.4),
+        y:clamp(flight.head.y+5.5*sin(a),-view.ry-2,view.ry+2)
+      };
+    }
+    return flight;
+  }
+  function syncFlightView(flight,view){
+    if(!flight)return;
+    const prev=flight.view;
+    flight.view=view;
+    if(!prev||Math.abs(prev.rx-view.rx)>.6||Math.abs(prev.ry-view.ry)>.6){
+      if(flight.guide)flight.track=route(view,flight.mode,flight.today);
+      else flight.redirect(flight.mode,flight.today);
+    }
+  }
   function pose(p,extra){
     const wind=clamp(sample(p,extra,'wind',paths.face[0])[0],-1,1);
     const amp=clamp(p.amp*p.flex/.87,0,1.32);
+    if(!p.rest&&extra?.flight){
+      const flight=extra.flight;
+      flight.wave=clamp(.78*amp,.22,1.32);
+      flight.flow=1.15+.12*wind;
+      const bones=extra.bones??poseSpine(flight);
+      flight.motion=headFlow(flight);
+      p.dragon={flight,bones};
+      p.paths=anatomy(p.dragon).paths;
+      p.frameBounds=extra.frameBounds??null;
+      p.lines=Object.entries(p.paths).map(([key,line])=>key==='body'||line.length<6?line:
+        line.filter((_,i)=>i%5===0||i===line.length-1));
+      return;
+    }
     const tilt=clamp(amp*(p.turn*.14+wind*.07),-.27,.27);
     p.dragon=p.rest?rest:portrait(p.t,amp,tilt,p.gaze,wind);
     p.paths=p.rest?paths:anatomy(p.dragon).paths;
     p.lines=Object.entries(p.paths).map(([key,line])=>key==='body'||line.length<6?line:
       line.filter((_,i)=>i%5===0||i===line.length-1));
   }
-  return {primary:'body',anchors,bind,pose,deform,rest,paths,local};
+  return {primary:'body',anchors,bind,pose,deform,rest,paths,local,createFlight,syncFlightView};
 });

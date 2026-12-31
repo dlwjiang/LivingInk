@@ -165,8 +165,95 @@ function projectFishOralBasis(spec,pose,view,dpr){
   ux/=ul;uy/=ul;
   return {noseX:p0x/dpr,noseY:p0y/dpr,fx,fy,ux,uy,angle:Math.atan2(fy,fx)};
 }
+function followProfile(id){
+  const subj=subjectOf(id),spec=Rig.specs[id];
+  if(!subj||subj.kind!=='fauna')return null;
+  const arch=subj.archetype;
+  if(arch==='coilingSpine')return {kind:'dragon',followScale:.90};
+  if(arch==='sentinelIK'||arch==='seatedCompanion')return {kind:'watch'};
+  if(arch==='radialPulse')return {kind:'drift',followScale:.68,maxSpeed:id==='cuttlefish'?.92:.78};
+  if(arch==='wingedFlier'){
+    const h=typeof spec.heading==='number'?spec.heading:Math.PI;
+    const baseFacing=Math.cos(h)>=0?1:-1;
+    const maxSpeed=id==='kingfisher'?2.15:id==='swallow'?2.05:id==='sparrow'?1.75:1.35;
+    const maxPitch=id==='crane'?.44:id==='sparrow'?.52:.56;
+    return {kind:'side',restHeading:h,baseFacing,followScale:id==='crane'?.68:.65,maxSpeed,maxPitch};
+  }
+  if(id==='betta'){
+    const h=typeof spec.heading==='number'?spec.heading:3.05;
+    return {kind:'side',restHeading:h,baseFacing:Math.cos(h)>=0?1:-1,followScale:.66,maxSpeed:1.15,maxPitch:.44};
+  }
+  if(arch==='segmentedFlick'){
+    return {kind:'side',restHeading:Math.PI,baseFacing:-1,followScale:.66,maxSpeed:1.35,maxPitch:.42};
+  }
+  if(arch==='spineWave'){
+    const h=typeof spec.heading==='number'?spec.heading:0;
+    const fast=id==='tadpole';
+    return {kind:'turn360',restHeading:h,turnSign:-1,followScale:fast?.62:.66,
+      maxSpeed:fast?1.85:1.55,turnRate:fast?6.2:4.8,turnGain:fast?5.4:4.4};
+  }
+  if(arch==='rayGlide'){
+    return {kind:'turn360',restHeading:spec.heading??-Math.PI/2,turnSign:1,followScale:.66,
+      maxSpeed:1.25,turnRate:3.1,turnGain:3.4};
+  }
+  if(arch==='carapacePaddle'){
+    return {kind:'turn360',restHeading:spec.heading??-Math.PI/2,turnSign:1,followScale:.66,
+      maxSpeed:.92,turnRate:2.7,turnGain:3.0};
+  }
+  if(arch==='hingedFlitter'){
+    const dart=id==='dragonfly'||id==='bee';
+    return {kind:'turn360',restHeading:-Math.PI/2,turnSign:-1,followScale:id==='bee'?.60:.64,
+      maxSpeed:id==='dragonfly'?2.25:id==='bee'?2.05:1.48,
+      turnRate:dart?7.0:4.6,turnGain:dart?6.2:4.2};
+  }
+  return null;
+}
+function createNav(id,following=false){
+  const prof=followProfile(id);
+  const mobile=prof&&prof.kind!=='watch';
+  return {
+    x:0,y:0,vx:0,vy:0,speed:0,
+    heading:prof?.restHeading??0,
+    facing:prof?.baseFacing??1,
+    pitch:0,steer:0,climb:0,bank:0,flare:0,
+    mix:following&&mobile?1:0,
+    ptrX:253,ptrY:253,ptrWeight:0
+  };
+}
+function activeStage(){
+  return state.view==='mesh'?live[1]:live[0];
+}
+function unproject(view,px,py){
+  const dx=px-view.x,dy=py-view.y;
+  const d=view.c*view.c+view.s*view.s||1;
+  const rx=(view.c*dx+view.s*dy)/d,ry=(-view.s*dx+view.c*dy)/d;
+  return [view.center[0]+(view.flip?-rx:rx),view.center[1]+ry];
+}
+function dragonStageMetrics(el){
+  const w=el.canvas.width||900,h=el.canvas.height||600,dpr=el.dpr||1;
+  const baseZ=scale(w,h,dpr);
+  const followZ=settings.scaleMode==='app'?baseZ:baseZ*.90;
+  const z=Rig.mix(baseZ,followZ,state.nav.mix);
+  const unit=Rig.specs.dragon.unit;
+  const halfW=(w/(2*z))/unit,halfH=(h/(2*z))/unit;
+  const rx=Math.max(4.5,halfW-4.2),ry=Math.max(4,halfH-3.6);
+  const pad=16;
+  const frameBounds={left:253-w/(2*z)-pad,top:253-h/(2*z)-pad,width:w/z+pad*2,height:h/z+pad*2};
+  return {w,h,dpr,z,halfW,halfH,view:{rx,ry},frameBounds};
+}
+function ensureDragonFlight(el=activeStage()){
+  const subj=subjectOf('dragon'),dm=dragonStageMetrics(el);
+  if(!state.dragonFlight){
+    const seed=Rig.pose('dragon',state.t,state.mode,0,state.burst,state.lag.value,[state.gx,state.gy],{flex:settings.flex,field:state.field});
+    state.dragonFlight=subj.rig.createFlight(dm.view,seed);
+  }else{
+    subj.rig.syncFlightView(state.dragonFlight,dm.view);
+  }
+  return state.dragonFlight;
+}
 const state={id:'sumi',view:'code',preferredStudyView:'code',catalogKind:'all',mode:'ambient',t:0,wingPhase:0,swimPhase:0,playing:!matchMedia('(prefers-reduced-motion: reduce)').matches,
   follow:false,wire:false,active:false,tx:0,ty:0,x:0,y:0,gx:0,gy:0,angle:0,burst:0,lag:new Rig.Spring(),
+  nav:createNav('sumi',false),dragonFlight:null,
   field:new Field({breeze:[.26,-.03],current:[.18,.03]}),floraState:Object.create(null),landing:0,fallen:[],shedPrev:[],
   pearl:{active:false,age:0,catchTime:.96,duration:2.28,tx:0,ty:-.1,fromLeft:true,seq:0,cooldown:0,heronTarget:null,impactTriggered:false,impactWallAge:-1}};
 let tile,archiveIndex=0,prevTime=0,dirty=true,brushTimer,frameRequest=0;
@@ -465,6 +552,7 @@ function revealPainting(){
 }
 function setStrokeMode(on){
   stroke.enabled=on;
+  if(on){state.dragonFlight=null;state.nav=createNav(state.id,false);}
   $('#strokeMode').checked=on;
   $('#strokeBar').hidden=!on;
   refreshStudyMode();
@@ -605,9 +693,12 @@ function updateTip(){
     $('#tip').textContent='Drag to bend with wind · Click for gust & ripple · Press P to pulse';
     return;
   }
+  const prof=followProfile(state.id);
   $('#tip').textContent=state.mode==='pearl'&&hasPearl(state.id)
     ?'Click any live study to drop a pearl · Press P to drop'
-    :state.follow?'Move to guide · Click to impulse · Press P for action'
+    :state.follow?(prof?.kind==='dragon'?'Move to lead flight · Hold to coil · Click to surge'
+      :prof?.kind==='watch'?'Move to guide gaze · Click to impulse · Press P for action'
+      :'Move to guide · Click to dart · Press P for action')
     :'Click a live study for impulse · Press P for action';
 }
 function filterCatalog(kind){
@@ -686,7 +777,8 @@ function syncScanNav(){
 function select(id,initialView){
   clearFilmInspect(false);
   if(images[id]?.failed)delete images[id];
-  Object.assign(state,{id,t:0,wingPhase:0,swimPhase:0,active:false,x:0,y:0,angle:0,burst:0,lag:new Rig.Spring(),
+  Object.assign(state,{id,t:0,wingPhase:0,swimPhase:0,active:false,x:0,y:0,gx:0,gy:0,angle:0,burst:0,lag:new Rig.Spring(),
+    nav:createNav(id,state.follow&&!stroke.enabled),dragonFlight:null,
     floraState:Object.create(null),landing:0,fallen:[],shedPrev:[]});
   all('#species button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id&&state.view!=='habitat'));
   const activeBtn=$('#species [data-id="'+id+'"]');
@@ -769,7 +861,20 @@ function playing(value){
 }
 function follow(on){
   state.follow=on;state.active=false;$('#follow').checked=on;
+  if(!on){
+    state.dragonFlight=null;
+    if(!state.playing)state.nav=createNav(state.id,false);
+  }else if(!stroke.enabled){
+    const prof=followProfile(state.id);
+    if(prof?.kind==='dragon'){
+      state.nav=createNav('dragon',false);
+      ensureDragonFlight();
+    }else if(prof?.kind==='turn360'&&state.nav.mix<.02){
+      state.nav.heading=Rig.wrap(prof.restHeading+state.angle);
+    }
+  }
   updateTip();
+  invalidate();
 }
 function original(index){
   archiveIndex=(index+keys.length)%keys.length;
@@ -1079,24 +1184,197 @@ function advance(dt){
     s.pearl.cooldown-=dt;
     if(s.pearl.cooldown<=0){s.pearl.cooldown=2.2;triggerStudioField(.18*Math.sin(s.t),-.1)}
   }
-  const step=1-Math.exp(-(4.4+13*s.burst)*dt),x=s.x,y=s.y;
-  s.x+=((tracking?s.tx:0)-x)*step;s.y+=((tracking?s.ty:0)-y)*step;
-  const gStep=1-Math.exp(-((s.id==='swallow'?24:11)+10*s.burst)*dt);
-  s.gx+=((tracking?s.tx:0)-s.gx)*gStep;s.gy+=((tracking?s.ty:0)-s.gy)*gStep;
-  let angle=0;
-  if(tracking&&spec.spine&&typeof spec.heading==='number'){
-    const a=Math.atan2(s.ty,s.tx)-spec.heading;
-    angle=Math.atan2(Math.sin(a),Math.cos(a))*Rig.smooth(.03,.3,Math.hypot(s.tx,s.ty));
+  const prof=followProfile(s.id),nav=s.nav;
+  const followOn=s.follow&&!stroke.enabled&&!s.pearl.active&&!!prof;
+  const stageEl=activeStage();
+  const sw=Math.max(1,stageEl.canvas.width||900),sh=Math.max(1,stageEl.canvas.height||600);
+  const halfMin=Math.min(sw,sh)*.5,aspectX=sw/(2*halfMin),aspectY=sh/(2*halfMin);
+  const paceMul=s.mode==='dart'?1.36:s.mode==='glide'?.64:s.mode==='breathe'?.36:1;
+  let speedBoost=0;
+  if(prof?.kind==='dragon'){
+    if(followOn){
+      nav.mix+=(1-nav.mix)*(1-Math.exp(-5.5*dt));
+      if(nav.mix>.998)nav.mix=1;
+      const dm=dragonStageMetrics(stageEl);
+      const flight=ensureDragonFlight(stageEl);
+      if(tracking){
+        flight.lead(s.tx*dm.halfW,s.ty*dm.halfH);
+      }else if(flight.guide&&flight.release===Infinity){
+        flight.letGo();
+      }
+      const stepDt=dt*paceMul*(tracking?1.25:1)*(1+.45*s.burst);
+      if(stepDt>.025){flight.step(stepDt*.5);flight.step(stepDt*.5);}
+      else flight.step(stepDt);
+      s.x=Rig.clamp(flight.head.x/Math.max(1,dm.halfW),-1,1);
+      s.y=Rig.clamp(flight.head.y/Math.max(1,dm.halfH),-1,1);
+      s.gx=s.x;s.gy=s.y;s.angle=0;
+      s.lag.update(.65*Math.sin(5.15*s.t)+s.burst*1.2,dt);
+    }else{
+      nav.mix=0;
+      s.dragonFlight=null;
+      const step=1-Math.exp(-(4.4+13*s.burst)*dt),x=s.x,y=s.y;
+      s.x+=((tracking?s.tx:0)-x)*step;s.y+=((tracking?s.ty:0)-y)*step;
+      const gStep=1-Math.exp(-(11+10*s.burst)*dt);
+      s.gx+=((tracking?s.tx:0)-s.gx)*gStep;s.gy+=((tracking?s.ty:0)-s.gy)*gStep;
+      s.angle*=Math.exp(-4*dt);
+      s.lag.update(.65*Math.sin(5.15*s.t)+Rig.clamp((s.x-x+s.y-y)/Math.max(.001,dt),-2.4,2.4)+s.burst*1.2,dt);
+    }
+  }else if(prof&&prof.kind!=='watch'&&(followOn||nav.mix>.001)){
+    const mixTarget=followOn?1:0;
+    nav.mix+=(mixTarget-nav.mix)*(1-Math.exp(-(followOn?6.2:7.2)*dt));
+    if(nav.mix<.002&&!followOn){
+      nav.mix=0;nav.x=0;nav.y=0;nav.vx=0;nav.vy=0;nav.speed=0;
+      nav.pitch=0;nav.steer=0;nav.climb=0;nav.bank=0;nav.flare=0;
+      nav.heading=prof.restHeading??0;nav.facing=prof.baseFacing??1;
+    }
+    const baseZ=scale(sw,sh,stageEl.dpr||1);
+    const z=settings.scaleMode==='app'?baseZ:baseZ*prof.followScale;
+    const pad=Math.min(.42,(130*z)/halfMin);
+    const boundX=Math.max(.22,aspectX-pad),boundY=Math.max(.22,aspectY-pad);
+    const stopR=Math.min(.24,Math.max(.09,(92*z)/halfMin));
+    let goalX=0,goalY=0,cruiseScale=1;
+    if(followOn){
+      if(tracking){
+        goalX=Rig.clamp(s.tx*aspectX,-boundX,boundX);
+        goalY=Rig.clamp(s.ty*aspectY,-boundY,boundY);
+      }else{
+        const rate=prof.kind==='drift'?.24:.38;
+        goalX=boundX*.58*Math.sin(s.t*rate);
+        goalY=boundY*.52*Math.sin(s.t*rate*2);
+        cruiseScale=.52;
+      }
+    }
+    const dx=goalX-nav.x,dy=goalY-nav.y,dist=Math.hypot(dx,dy);
+    const prevX=nav.x,prevY=nav.y;
+    if(prof.kind==='turn360'){
+      let omega=0;
+      if(followOn){
+        if(dist>.035){
+          const desH=Math.atan2(dy,dx),err=Rig.wrap(desH-nav.heading);
+          const maxOmega=prof.turnRate*(1+.55*s.burst)*(dist<stopR*1.6?1.25:1);
+          omega=Rig.clamp(err*prof.turnGain,-maxOmega,maxOmega);
+          nav.heading=Rig.wrap(nav.heading+omega*dt);
+          const reach=tracking?Rig.smooth(stopR*.72,stopR*2.4+.35,dist):Rig.smooth(.08,.45,dist);
+          const align=.22+.78*Math.max(0,Math.cos(err));
+          const targetSpd=prof.maxSpeed*paceMul*cruiseScale*(1+.65*s.burst)*reach*align;
+          nav.speed+=(targetSpd-nav.speed)*(1-Math.exp(-7.5*dt));
+        }else{
+          nav.speed*=Math.exp(-9*dt);
+        }
+        nav.vx=Math.cos(nav.heading)*nav.speed;
+        nav.vy=Math.sin(nav.heading)*nav.speed;
+        nav.x=Rig.clamp(nav.x+nav.vx*dt,-boundX,boundX);
+        nav.y=Rig.clamp(nav.y+nav.vy*dt,-boundY,boundY);
+        const tSteer=Rig.clamp((omega/prof.turnRate)*1.08*prof.turnSign,-1,1);
+        nav.steer+=(tSteer-nav.steer)*(1-Math.exp(-10*dt));
+      }else{
+        nav.x*=Math.exp(-7*dt);nav.y*=Math.exp(-7*dt);
+        nav.speed*=Math.exp(-9*dt);nav.steer*=Math.exp(-9*dt);
+        nav.heading=Rig.wrap(nav.heading+Rig.wrap(prof.restHeading-nav.heading)*(1-Math.exp(-7*dt)));
+      }
+      speedBoost=Rig.clamp(nav.speed/prof.maxSpeed,0,1.4);
+    }else if(prof.kind==='side'){
+      if(followOn){
+        if(Math.abs(dx)>.09)nav.facing=dx>0?1:-1;
+        const reach=tracking?Rig.smooth(stopR*.65,stopR*2.2+.35,dist):Rig.smooth(.08,.45,dist);
+        const desSpd=prof.maxSpeed*paceMul*cruiseScale*(1+.65*s.burst)*reach;
+        const desVx=dist>1e-4?(dx/dist)*desSpd:0,desVy=dist>1e-4?(dy/dist)*desSpd:0;
+        const vStep=1-Math.exp(-5.8*dt);
+        nav.vx+=(desVx-nav.vx)*vStep;nav.vy+=(desVy-nav.vy)*vStep;
+        nav.speed=Math.hypot(nav.vx,nav.vy);
+        nav.x=Rig.clamp(nav.x+nav.vx*dt,-boundX,boundX);
+        nav.y=Rig.clamp(nav.y+nav.vy*dt,-boundY,boundY);
+        const aimPitch=Math.atan2(dy,Math.max(.22,Math.abs(dx)));
+        const velPitch=Math.atan2(nav.vy,Math.max(.28,Math.abs(nav.vx)));
+        const vMix=Rig.smooth(.12,.75,nav.speed);
+        const desPitch=Rig.clamp(Rig.mix(aimPitch*.55,velPitch,vMix),-prof.maxPitch,prof.maxPitch);
+        const pDiff=desPitch-nav.pitch;
+        nav.pitch+=pDiff*(1-Math.exp(-6.5*dt));
+        const tClimb=Rig.clamp(-nav.vy/(prof.maxSpeed*.75),-1,1);
+        const tFlare=tracking?Rig.clamp(Rig.smooth(stopR*2.2,stopR*.85,dist)*Rig.smooth(.05,.5,nav.speed)*.9,0,.95):0;
+        const tBank=Rig.clamp(pDiff*1.4,-.9,.9);
+        const aStep=1-Math.exp(-7*dt);
+        nav.climb+=(tClimb-nav.climb)*aStep;
+        nav.flare+=(tFlare-nav.flare)*aStep;
+        nav.bank+=(tBank-nav.bank)*aStep;
+        const tSteer=Rig.clamp(pDiff*1.5*(nav.facing>0?-1:1),-1,1);
+        nav.steer+=(tSteer-nav.steer)*(1-Math.exp(-9*dt));
+      }else{
+        nav.x*=Math.exp(-7*dt);nav.y*=Math.exp(-7*dt);
+        nav.vx*=Math.exp(-8*dt);nav.vy*=Math.exp(-8*dt);nav.speed=Math.hypot(nav.vx,nav.vy);
+        nav.pitch*=Math.exp(-7*dt);nav.steer*=Math.exp(-8*dt);
+        nav.climb*=Math.exp(-8*dt);nav.flare*=Math.exp(-8*dt);nav.bank*=Math.exp(-8*dt);
+        if(nav.mix<.35)nav.facing=prof.baseFacing;
+      }
+      speedBoost=Rig.clamp(nav.speed/prof.maxSpeed,0,1.4);
+    }else if(prof.kind==='drift'){
+      if(followOn){
+        const reach=tracking?Rig.smooth(stopR*.62,stopR*2.2+.35,dist):Rig.smooth(.08,.45,dist);
+        const pulse=.72+.48*Math.max(0,Math.sin(s.t*2.15));
+        const desSpd=prof.maxSpeed*paceMul*cruiseScale*pulse*(1+.6*s.burst)*reach;
+        const desVx=dist>1e-4?(dx/dist)*desSpd:0,desVy=dist>1e-4?(dy/dist)*desSpd:0;
+        const vStep=1-Math.exp(-3.2*dt);
+        nav.vx+=(desVx-nav.vx)*vStep;nav.vy+=(desVy-nav.vy)*vStep;
+        nav.speed=Math.hypot(nav.vx,nav.vy);
+        nav.x=Rig.clamp(nav.x+nav.vx*dt,-boundX,boundX);
+        nav.y=Rig.clamp(nav.y+nav.vy*dt,-boundY,boundY);
+        const desTilt=Rig.clamp(nav.vx*.48,-.52,.52);
+        nav.pitch+=(desTilt-nav.pitch)*(1-Math.exp(-4.5*dt));
+        const tSteer=Rig.clamp(nav.vx*.95,-1,1);
+        nav.steer+=(tSteer-nav.steer)*(1-Math.exp(-6*dt));
+      }else{
+        nav.x*=Math.exp(-6*dt);nav.y*=Math.exp(-6*dt);
+        nav.vx*=Math.exp(-6*dt);nav.vy*=Math.exp(-6*dt);nav.speed=Math.hypot(nav.vx,nav.vy);
+        nav.pitch*=Math.exp(-6*dt);nav.steer*=Math.exp(-6*dt);
+      }
+      speedBoost=Rig.clamp(nav.speed/prof.maxSpeed,0,1.2);
+    }
+    s.x=Rig.clamp(nav.x/Math.max(1e-3,aspectX),-1,1);
+    s.y=Rig.clamp(nav.y/Math.max(1e-3,aspectY),-1,1);
+    const gStep=1-Math.exp(-((s.id==='swallow'?24:11)+10*s.burst)*dt);
+    const gxGoal=prof.kind==='side'&&followOn?Rig.clamp(dx*nav.facing*1.4,-1,1):(tracking?s.tx:0);
+    const gyGoal=prof.kind==='side'&&followOn?Rig.clamp(dy*1.4,-1,1):(tracking?s.ty:0);
+    s.gx+=(gxGoal-s.gx)*gStep;s.gy+=(gyGoal-s.gy)*gStep;
+    s.angle=prof.kind==='turn360'?Rig.wrap(nav.heading-prof.restHeading):0;
+    s.lag.update(.65*Math.sin(5.15*s.t)+Rig.clamp((nav.x-prevX+nav.y-prevY)/Math.max(.001,dt),-2.4,2.4)+s.burst*1.2,dt);
+  }else{
+    if(prof?.kind==='watch'){
+      if(followOn&&tracking){
+        const px=(s.tx*.5+.5)*sw,py=(s.ty*.5+.5)*sh;
+        const v=stageEl.lastView||{x:sw/2,y:sh/2,center:artworkCenters[s.id]??spec.center,c:scale(sw,sh,stageEl.dpr||1),s:0};
+        const [rx,ry]=unproject(v,px,py);
+        if(nav.ptrWeight<.02){nav.ptrX=rx;nav.ptrY=ry;}
+        else{
+          const pStep=1-Math.exp(-13*dt);
+          nav.ptrX+=(rx-nav.ptrX)*pStep;nav.ptrY+=(ry-nav.ptrY)*pStep;
+        }
+        nav.ptrWeight+=(1-nav.ptrWeight)*(1-Math.exp(-10*dt));
+      }else{
+        nav.ptrWeight*=Math.exp(-5.5*dt);
+        if(nav.ptrWeight<.002)nav.ptrWeight=0;
+      }
+    }else{
+      nav.ptrWeight=0;
+    }
+    const step=1-Math.exp(-(4.4+13*s.burst)*dt),x=s.x,y=s.y;
+    s.x+=((tracking?s.tx:0)-x)*step;s.y+=((tracking?s.ty:0)-y)*step;
+    const gStep=1-Math.exp(-((s.id==='swallow'?24:11)+10*s.burst)*dt);
+    s.gx+=((tracking?s.tx:0)-s.gx)*gStep;s.gy+=((tracking?s.ty:0)-s.gy)*gStep;
+    let angle=0;
+    if(tracking&&spec.spine&&typeof spec.heading==='number'){
+      const a=Math.atan2(s.ty,s.tx)-spec.heading;
+      angle=Math.atan2(Math.sin(a),Math.cos(a))*Rig.smooth(.03,.3,Math.hypot(s.tx,s.ty));
+    }
+    const diff=Math.atan2(Math.sin(angle-s.angle),Math.cos(angle-s.angle));
+    s.angle+=diff*(1-Math.exp(-4*dt));
+    s.lag.update(.65*Math.sin(5.15*s.t)+Rig.clamp((s.x-x+s.y-y)/Math.max(.001,dt),-2.4,2.4)+s.burst*1.2,dt);
   }
-  const diff=Math.atan2(Math.sin(angle-s.angle),Math.cos(angle-s.angle));
-  s.angle+=diff*(1-Math.exp(-4*dt));
-  s.lag.update(.65*Math.sin(5.15*s.t)+Rig.clamp((s.x-x+s.y-y)/Math.max(.001,dt),-2.4,2.4)+s.burst*1.2,dt);
   if(spec.wings&&spec.aero){
     const modeMul=s.pearl.active?1.18:s.mode==='dart'?1.34:s.mode==='glide'?.64:s.mode==='breathe'?.46:1;
-    s.wingPhase+=phaseDt*spec.aero.omega*(modeMul+.36*s.burst);
+    s.wingPhase+=phaseDt*spec.aero.omega*(modeMul+.36*s.burst+.42*speedBoost);
   }else if(spec.spine){
     const modeMul=s.mode==='dart'?1.36:s.mode==='glide'?.54:s.mode==='breathe'?.34:1;
-    s.swimPhase+=phaseDt*5.15*(modeMul+.45*s.burst);
+    s.swimPhase+=phaseDt*5.15*(modeMul+.45*s.burst+.55*speedBoost);
   }
 }
 // Fit only the extremities. A common correction keeps the two views in sync
@@ -1127,14 +1405,20 @@ function contain(view,p,w,h,z){
   return view;
 }
 function viewFor(el,p){
-  const {id,t,x,y,angle,mode}=state,w=el.canvas.width,h=el.canvas.height;
-  const subj=subjectOf(id),arch=subj.archetype;
+  const {id,t,x,y,angle,mode,nav}=state,w=el.canvas.width,h=el.canvas.height;
+  if(p.frameBounds){
+    const dm=dragonStageMetrics(el);
+    return {x:w/2,y:h/2,center:[253,253],c:dm.z,s:0,dpr:el.dpr,flip:false};
+  }
+  const subj=subjectOf(id),arch=subj.archetype,prof=followProfile(id);
   const fish=arch==='spineWave',bird=arch==='wingedFlier';
   const mobile=fish||bird||arch==='rayGlide'||arch==='hingedFlitter'||arch==='radialPulse'||arch==='carapacePaddle'||arch==='segmentedFlick';
   const stage=state.view!=='compare',turn=mode==='turn';
   const glide=mode==='glide',amp=mode==='breathe'?.07:1;
-  const z=scale(w,h,el.dpr||1)*(1-.15*Math.min(1,Math.abs(x)+Math.abs(y))*(mobile?1:0));
-  let dx=0,dy=0,r=0;
+  const baseZ=scale(w,h,el.dpr||1);
+  const m=(prof&&prof.kind!=='watch'&&prof.kind!=='dragon')?nav.mix:0;
+  const portZ=baseZ*(1-.15*Math.min(1,Math.abs(x)+Math.abs(y))*(mobile&&m===0?1:0));
+  let dx=0,dy=0,pr=0;
   if(fish||bird){
     const a=bird?1.24:.96;
     dx=amp*(Math.sin(t*a)*(glide?24:12)+Math.cos(p.s.heading)*p.dart*28);
@@ -1142,17 +1426,44 @@ function viewFor(el,p){
     const birdHeave=bird?(p.heave||0):0;
     dy=amp*(Math.cos(t*1.04)*8+Math.sin(p.s.heading)*p.dart*18)+birdHeave;
     // Keep anatomical pitch inside rig-math; apply only travel/pointer pitch here
-    r=fish?angle+amp*(turn?1.08:.12)*Math.sin(1.38*t)*settings.flex:y*(id==='crane'?.24:-.24);
-    if(stage)dx+=amp*Math.sin(t*.62)*Math.max(0,w/z-500)*.18*(1-Math.abs(x));
+    pr=fish?(m===0?angle:0)+amp*(turn?1.08:.12)*Math.sin(1.38*t)*settings.flex:(m===0?y*(id==='crane'?.24:-.24):0);
+    if(stage)dx+=amp*Math.sin(t*.62)*Math.max(0,w/portZ-500)*.18*(1-Math.abs(m===0?x:0));
   }else if(mobile){
     const freq=arch==='radialPulse'?.72:arch==='carapacePaddle'?.62:1.15;
     dx=amp*Math.sin(t*freq)*(glide?20:10);
     dy=amp*Math.cos(t*freq*1.12)*(arch==='radialPulse'?14:8);
-    r=amp*(turn?.42:.1)*Math.sin(t*freq*.9)*settings.flex+x*.16;
+    pr=amp*(turn?.42:.1)*Math.sin(t*freq*.9)*settings.flex+(m===0?x*.16:0);
   }
-  const xr=Math.max(0,w*.5-207*z),yr=Math.max(0,h*.5-208*z);
-  return contain({x:w/2+dx*z+(mobile?x*xr:0),y:h/2+dy*z+(mobile?y*yr:0),
-    center:artworkCenters[id]??p.s.center,c:Math.cos(r)*z,s:Math.sin(r)*z,dpr:el.dpr},p,w,h,z);
+  const xr=Math.max(0,w*.5-207*portZ),yr=Math.max(0,h*.5-208*portZ);
+  const px=w/2+dx*portZ+(mobile&&m===0?x*xr:0),py=h/2+dy*portZ+(mobile&&m===0?y*yr:0);
+  if(m<=.001){
+    return contain({x:px,y:py,center:artworkCenters[id]??p.s.center,c:Math.cos(pr)*portZ,s:Math.sin(pr)*portZ,dpr:el.dpr},p,w,h,portZ);
+  }
+  const fz=settings.scaleMode==='app'?baseZ:baseZ*prof.followScale;
+  const z=Rig.mix(portZ,fz,m);
+  const halfMin=Math.min(w,h)*.5;
+  const fx=w/2+nav.x*halfMin;
+  const fy=h/2+nav.y*halfMin+(bird?(p.heave||0)*fz:0);
+  let fr=0,flip=false;
+  if(prof.kind==='turn360'){
+    fr=Rig.wrap(nav.heading-prof.restHeading);
+  }else if(prof.kind==='side'){
+    flip=m>.04&&(nav.facing!==prof.baseFacing);
+    const effRest=flip?Math.PI-prof.restHeading:prof.restHeading;
+    const targetScreen=nav.facing>0?nav.pitch:Math.PI-nav.pitch;
+    fr=Rig.wrap(targetScreen-effRest);
+  }else if(prof.kind==='drift'){
+    fr=nav.pitch;
+  }
+  const r=flip?fr:pr+Rig.wrap(fr-pr)*m;
+  const view={x:Rig.mix(px,fx,m),y:Rig.mix(py,fy,m),center:artworkCenters[id]??p.s.center,
+    c:Math.cos(r)*z,s:Math.sin(r)*z,dpr:el.dpr,flip};
+  if(m<1){
+    const cx=view.x,cy=view.y;
+    contain(view,p,w,h,z);
+    view.x=Rig.mix(view.x,cx,m);view.y=Rig.mix(view.y,cy,m);
+  }
+  return view;
 }
 const birdBeakBinds={};
 for(const s of catalog){
@@ -1235,14 +1546,27 @@ function draw(){
     // Don't deform the last subject's mesh while its replacement loads.
     if((scan.layers[0]?.source??null)!==source)scan.set(id,source?[{part:'scan',source}]:[]);
   }
-  const spec=Rig.specs[id],subj=subjectOf(id);
+  const spec=Rig.specs[id],subj=subjectOf(id),prof=followProfile(id),nav=state.nav;
   const pearlOn=pearl.active&&hasPearl(id);
   const baseExtra={flex:settings.flex,field:state.field,state:state.floraState,landing:state.landing,dt:1/60};
   if(spec.wings&&spec.aero)baseExtra.wingPhase=state.wingPhase;
   else if(spec.spine)baseExtra.swimPhase=state.swimPhase;
+  if(prof?.kind==='dragon'&&state.follow&&!stroke.enabled&&!pearlOn){
+    const dm=dragonStageMetrics(activeStage());
+    baseExtra.flight=ensureDragonFlight(activeStage());
+    baseExtra.frameBounds=dm.frameBounds;
+  }else if(prof?.kind==='watch'&&nav.ptrWeight>.002&&!stroke.enabled&&!pearlOn){
+    baseExtra.pointer=[nav.ptrX,nav.ptrY];
+    baseExtra.pointerWeight=nav.ptrWeight;
+  }else if(prof?.kind==='side'&&subj.archetype==='wingedFlier'&&nav.mix>.001){
+    baseExtra.climb=nav.climb*nav.mix;
+    baseExtra.bank=nav.bank*nav.mix;
+    baseExtra.flare=nav.flare*nav.mix;
+  }
   const gaze=(spec.wings||subj.archetype==='seatedCompanion'||subj.archetype==='sentinelIK')?[state.gx,state.gy]:[x,y];
+  const poseSteer=(prof&&prof.kind!=='watch'&&prof.kind!=='dragon'&&nav.mix>.001)?nav.steer:x;
   const poseMode=stroke.enabled&&subj.renderFrame?'rest':mode;
-  const basePose=pearlOn?null:Rig.pose(id,t,poseMode,x,burst,lag.value,gaze,baseExtra);
+  const basePose=pearlOn?null:Rig.pose(id,t,poseMode,poseSteer,burst,lag.value,gaze,baseExtra);
   state.landing=0;
   if(basePose&&basePose.shed?.length){
     const anchors=LivingInk.anchors(basePose);
@@ -1552,8 +1876,9 @@ function draw(){
     }else{
       el.canvas.style.opacity='';
       view=viewFor(el,pose);
+      el.lastView=view;
       el.renderer.draw(pose,view,liveInkStyle(1/Math.max(1,dpr)));
-      if(pose.s.spine&&(mode==='turn'||Math.abs(x)>.3||pose.dart>.2)){
+      if(pose.s.spine&&(mode==='turn'||Math.abs(x)>.3||pose.dart>.2||state.nav.speed>.35)){
         const head=MeshRig.project(view,...pose.lines[0][0]);
         c.save();c.strokeStyle=settings.dark?'#bdd8ed':'#5b7279';c.lineWidth=.9*el.dpr;
         for(let j=0;j<3;j++){

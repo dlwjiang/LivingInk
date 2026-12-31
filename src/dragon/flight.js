@@ -169,7 +169,9 @@ export class Flight {
     x = clamp(x, -rx-2.6, rx+2.6);
     y = clamp(y, -ry-2.7, ry+2.7);
     const angle = atan2(y-this.head.y, x-this.head.x);
-    this.orbit = this.guide ? this.orbit : (wrap(angle-this.yaw) < 0 ? -1 : 1);
+    const turn = wrap(angle-this.yaw);
+    if (!this.guide) this.orbit = turn < 0 ? -1 : 1;
+    else if (hypot(x-this.head.x, y-this.head.y) > 9.5 && abs(turn) > .45) this.orbit = turn < 0 ? -1 : 1;
     this.guide = {x,y};
     this.pearl = {x,y};
     this.release = Infinity;
@@ -195,11 +197,13 @@ export class Flight {
       // Approach along a tangent, then wind around a held pearl. A slowly
       // changing radius gives the following coil room to pass inside the first.
       const space = Math.min(view.rx-abs(this.guide.x),view.ry-abs(this.guide.y));
-      const radius = Math.min(5.8 + 1.38*sin(t*.76), 3.6+4*smooth(-2,7,space));
+      const maxR = Math.max(2.6, Math.min(view.rx, view.ry) * .78);
+      const radius = Math.min(5.8 + 1.38*sin(t*.76), 3.6+4*smooth(-2,7,space), maxR);
       // Keep the centre of a bank far enough inboard to finish the circle
       // when the user leads the dragon all the way to a corner.
-      const cx = clamp(this.guide.x,-view.rx+radius,view.rx-radius);
-      const cy = clamp(this.guide.y,-view.ry+radius,view.ry-radius);
+      const limX = Math.max(0, view.rx-radius), limY = Math.max(0, view.ry-radius);
+      const cx = clamp(this.guide.x,-limX,limX);
+      const cy = clamp(this.guide.y,-limY,limY);
       const d = hypot(cx-head.x,cy-head.y);
       const bearing = atan2(cy-head.y,cx-head.x);
       const tangent = bearing + this.orbit * Math.max(.66,Math.acos(clamp(radius/Math.max(.1,d))));

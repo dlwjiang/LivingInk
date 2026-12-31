@@ -194,6 +194,19 @@ LivingInk.registerArchetype('sentinelIK',s=>{
       const coilSkull=[goalSkull[0]+20*coil,goalSkull[1]-9*coil];
       goalSkull=[mix(coilSkull[0],strikeSkull[0],sProg),mix(coilSkull[1],strikeSkull[1],sProg)];
       coilBias=coil*1.15-sProg*.4;
+    }else if(extra?.pointer){
+      const pw=clamp(extra.pointerWeight??1,0,1);
+      const baseX=HERON_SKULL[0]+p.body[0],baseY=HERON_SKULL[1]+p.body[1];
+      const dx=extra.pointer[0]-baseX,dy=extra.pointer[1]-baseY;
+      const fwd=hypot(Math.max(0,-dx),115);
+      const ptrAng=clamp(-atan2(dy,fwd)*.72,-.46,.42);
+      const ptrSkull=[
+        baseX+clamp(dx*.22,-44,24)+2.5*sin(t*.85),
+        baseY+clamp(dy*.20,-24,34)+2.5*cos(t*1.12)
+      ];
+      goalSkull=[mix(goalSkull[0],ptrSkull[0],pw),mix(goalSkull[1],ptrSkull[1],pw)];
+      headAng=mix(watchAng,ptrAng,pw);
+      coilBias=mix(coilBias,clamp(dx/260,-.35,.55)*effF,pw*.65);
     }else if(strike){
       const sProg=clamp(strike,0,1),coil=clamp(-strike,0,1);
       headAng=clamp(watchAng-sProg*.22+coil*.12,-.52,.44);
